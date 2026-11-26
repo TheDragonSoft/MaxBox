@@ -4,6 +4,8 @@
 pub mod collections;
 pub mod config;
 pub mod db;
+pub mod emulators;
+pub mod importers;
 pub mod kiosk;
 pub mod model;
 

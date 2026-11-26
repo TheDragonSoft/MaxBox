@@ -82,6 +82,9 @@ impl CatalogDb {
         for platform in default_platforms() {
             self.upsert_platform(&platform)?;
         }
+        for emu in crate::emulators::profiles::built_in_emulator_profiles() {
+            self.upsert_emulator(&emu)?;
+        }
         for col in default_smart_collections() {
             self.upsert_collection(&col)?;
         }
