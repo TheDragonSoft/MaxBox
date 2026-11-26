@@ -2,6 +2,27 @@
 
 All notable changes to MegaBox are documented here.
 
+## [0.2.0] — 2026-11-26
+
+### Summaries
+
+- **[docs]** Codify MegaBox v1 product, Tauri v2 + React/Three.js UI shell, unified Game+LaunchTarget catalog, scraping, input, launch lifecycle, kiosk lock, and Windows packaging architecture in ADR-0003 and docs/architecture.md
+
+- **[app, tooling, ci, docs]** Implement MegaBox v1 across 6 milestones per ADR-0003: SQLite WAL+FTS5 catalog, Smart Collections, Argon2id Kiosk PIN, zero-login PC storefront & multi-disc ROM importers, zero-key/BYO-key scrapers with OS keyring, Tauri v2 Windows shell with HTTP 206 Range streaming, gilrs gamepad daemon, launch/playtime tracker, unified React+Three.js 10-foot UI, tokenized themes, and Forgejo/GitHub CI + NSIS/Portable ZIP packaging
+
+### Features
+
+- `68a3c21` feat(ui): build unified 10-foot React + Three.js UI, tokenized themes, OSK and kiosk PIN modal
+- `c7fd96b` feat(win): add Tauri v2 shell, typed IPC, Range media protocol, gamepad daemon and launcher
+- `ee230e0` feat(scrapers): add SecretStore, local media indexer, LaunchBox XML/ZIP cache and BYO-key providers
+- `f8bca38` feat(importers): add Steam, Epic, GOG, Xbox, standalone and multi-disc ROM scanners
+- `4afc74f` feat(core): add SQLite WAL+FTS5 catalog, smart collections, portable config and kiosk PIN
+
+### Maintenance & Docs
+
+- `a66f51b` ci(release): wire UI E2E, NSIS/Portable Windows packaging, 10k perf thresholds and docs
+- `c92e14e` docs(architecture): record ADR-0003 and v1 system architecture
+
 ## [0.1.0] — 2026-11-26
 
 ### Maintenance & Docs
