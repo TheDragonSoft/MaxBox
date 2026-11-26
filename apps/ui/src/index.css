@@ -1,0 +1,60 @@
+@import "tailwindcss";
+
+:root {
+  --mb-bg: #0b111c;
+  --mb-surface: #141d2e;
+  --mb-surface-elevated: #1c283d;
+  --mb-accent: #38bdf8;
+  --mb-accent-soft: rgba(56, 189, 248, 0.22);
+  --mb-text: #f1f5f9;
+  --mb-text-muted: #94a3b8;
+  --mb-border: rgba(148, 163, 184, 0.18);
+  --mb-glow: 0 0 28px rgba(56, 189, 248, 0.45);
+  --mb-card-radius: 12px;
+  --mb-blur: 18px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--mb-bg);
+  color: var(--mb-text);
+  font-family: "Inter", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+}
+
+.mb-panel {
+  background: var(--mb-surface);
+  border: 1px solid var(--mb-border);
+  border-radius: var(--mb-card-radius);
+  backdrop-filter: blur(var(--mb-blur));
+}
+
+.mb-panel-elevated {
+  background: var(--mb-surface-elevated);
+  border: 1px solid var(--mb-border);
+  border-radius: var(--mb-card-radius);
+  backdrop-filter: blur(var(--mb-blur));
+}
+
+.mb-focus-active {
+  border-color: var(--mb-accent) !important;
+  box-shadow: var(--mb-glow);
+  transform: scale(1.03);
+}
+
+.mb-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.mb-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

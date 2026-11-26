@@ -8,6 +8,8 @@ node_modules/
 dist/
 dist-ssr/
 .vite/
+test-results/
+playwright-report/
 
 # Performance run outputs (never commit per homelab-testing-perf)
 /performance/results/
