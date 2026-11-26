@@ -8,6 +8,8 @@ pub mod emulators;
 pub mod importers;
 pub mod kiosk;
 pub mod model;
+pub mod scrapers;
+pub mod secrets;
 
 pub use model::GameRecord;
 
