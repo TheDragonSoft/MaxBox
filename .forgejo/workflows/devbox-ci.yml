@@ -1,0 +1,45 @@
+name: DevBox Fast CI
+
+# Fast single-pass local CI on devbox-runner (warm Rust/xwin/pnpm caches + 14-day artifact retention).
+# Because `.forgejo/workflows/` exists, Forgejo ignores `.github/workflows/`.
+
+on:
+  push:
+    branches: [main, "feat/**", "fix/**", "chore/**", "docs/**", "ci/**", "refactor/**", "test/**"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  fast-check:
+    name: Hygiene, Host Tests & Windows Cross-Build (devbox-host)
+    runs-on: devbox-host
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Agent-Kit hygiene, version sinks & 4-tier docs gate
+        run: |
+          export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+          if command -v agent-kit >/dev/null 2>&1; then
+            agent-kit gate --ci
+          else
+            npx --yes @gordythekat/agent-kit gate --ci
+          fi
+      - name: Rust host fmt, clippy & unit tests
+        run: |
+          export PATH="$HOME/.cargo/bin:$PATH"
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo test --workspace
+      - name: Windows x86_64 MSVC cross-check & .exe build
+        run: |
+          ./tooling/check-windows.sh check
+          ./tooling/check-windows.sh build
+      - name: Upload cross-compiled Windows debug .exe
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: megabox-win64-debug-${{ github.run_number }}
+          path: target/x86_64-pc-windows-msvc/debug/megabox.exe
+          if-no-files-found: ignore
+          retention-days: 14

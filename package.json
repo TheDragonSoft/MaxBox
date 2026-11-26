@@ -1,0 +1,14 @@
+{
+  "name": "megabox",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Windows-first 10-foot console & arcade launcher fusing Steam Big Picture GamepadUI with LaunchBox Big Box",
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "check:host": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace",
+    "check:win": "bash ./tooling/check-windows.sh check",
+    "build:win": "bash ./tooling/check-windows.sh build",
+    "build:win:release": "bash ./tooling/check-windows.sh release",
+    "perf:sample": "cargo run --release -p megabox-core --bin megabox-perf-sampler"
+  }
+}

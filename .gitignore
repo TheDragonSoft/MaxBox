@@ -1,0 +1,42 @@
+# Rust / Cargo
+/target/
+/target-*/
+**/*.rs.bk
+
+# Node / Web
+node_modules/
+dist/
+dist-ssr/
+.vite/
+
+# Performance run outputs (never commit per homelab-testing-perf)
+/performance/results/
+
+# Windows build & installer outputs
+*.pdb
+*.ilk
+*.exp
+*.msi
+*.wixobj
+*.wixpdb
+*.WebView2/
+
+# Local databases, caches & secrets (zero secrets in git)
+*.db
+*.db-shm
+*.db-wal
+.env
+.env.*
+!.env.example
+*.pem
+*.keystore
+
+# OS / Editor metadata
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json

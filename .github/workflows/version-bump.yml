@@ -1,0 +1,30 @@
+name: SemVer Rollup
+
+# Runs on GitHub mirror pushes to `main` (or manual dispatch) to roll up
+# `changes/*.md` fragments into SemVer, CHANGELOG.md, docs/STATUS.md & docs/worklog/.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  rollup:
+    runs-on: ubuntu-latest
+    if: "!startsWith(github.event.head_commit.message, 'chore(release):')"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run agent-kit rollup if available
+        run: |
+          if command -v agent-kit >/dev/null 2>&1; then
+            agent-kit rollup --apply
+          fi

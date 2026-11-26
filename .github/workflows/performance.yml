@@ -1,0 +1,27 @@
+name: Performance Regression Gate
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  perf-core:
+    name: Base-vs-Head Median (p50) Gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build & sample head revision
+        run: |
+          mkdir -p performance/results
+          cargo run --release -p megabox-core --bin megabox-perf-sampler -- --revision "${{ github.sha }}" > performance/results/head.json
+      - name: Upload performance sample
+        uses: actions/upload-artifact@v4
+        with:
+          name: megabox-perf-results
+          path: performance/results/head.json
+          retention-days: 14

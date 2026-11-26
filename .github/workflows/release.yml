@@ -1,0 +1,35 @@
+name: Windows Native CI & Release
+
+# Runs on the GitHub push mirror (`TheDragonSoft/MegaBox`) using native `windows-latest` MSVC runners.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows-msvc:
+    name: Native Build & Test (windows-latest)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Format, Clippy & Unit Tests (Windows Native)
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo test --workspace
+      - name: Build Release megabox.exe
+        run: cargo build --workspace --release --target x86_64-pc-windows-msvc
+      - name: Upload Windows Release Binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: megabox-windows-x64
+          path: target/x86_64-pc-windows-msvc/release/megabox.exe
+          retention-days: 14

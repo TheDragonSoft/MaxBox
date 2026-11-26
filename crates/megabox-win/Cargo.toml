@@ -1,0 +1,12 @@
+[package]
+name = "megabox"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+megabox-core = { path = "../megabox-core" }
+
+[lints]
+workspace = true

@@ -1,0 +1,46 @@
+{
+  "name": "MegaBox",
+  "versionFile": "version.json",
+  "versionSinks": [
+    { "path": "Cargo.toml", "type": "toml" },
+    { "path": "package.json", "type": "json" }
+  ],
+  "surfaces": {
+    "crates": "core",
+    "tooling": "tooling",
+    "performance": "perf",
+    ".forgejo": "ci",
+    ".github": "ci",
+    "docs": "docs"
+  },
+  "gates": {
+    "always": ["agent-kit version --check"],
+    "core": [
+      "cargo fmt --all --check",
+      "cargo clippy --workspace --all-targets -- -D warnings",
+      "cargo test --workspace",
+      "./tooling/check-windows.sh check"
+    ]
+  },
+  "forgejo": {
+    "remote": "origin",
+    "host": "forgejo",
+    "owner": "GordyTheKat",
+    "ciRunner": "devbox-host"
+  },
+  "docs": {
+    "enforce": true,
+    "allowlist": ["README.md", "STATUS.md", "architecture.md", "testing.md", "release.md"],
+    "allowedDirs": ["adr", "worklog", "screenshots"],
+    "budgets": {
+      "AGENTS.md": 120,
+      "CLAUDE.md": 25,
+      "CONTRIBUTING.md": 40,
+      "docs/README.md": 90,
+      "docs/STATUS.md": 100,
+      "docs/architecture.md": 180,
+      "docs/testing.md": 200,
+      "docs/release.md": 120
+    }
+  }
+}

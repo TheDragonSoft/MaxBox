@@ -1,0 +1,2 @@
+#!/usr/bin/env sh
+exec agent-kit gate --hook commit-msg "$1"

@@ -1,0 +1,27 @@
+{
+  "defaults": {
+    "default": {
+      "samples": 11,
+      "maxRegressionPercent": 15,
+      "minAbsoluteDeltaMs": 10
+    },
+    "core": {
+      "samples": 15,
+      "maxRegressionPercent": 10,
+      "minAbsoluteDeltaMs": 0.25
+    },
+    "web": {
+      "samples": 15,
+      "maxRegressionPercent": 15,
+      "minAbsoluteDeltaMs": 50
+    }
+  },
+  "scenarios": {
+    "catalog_normalize_1k": {
+      "surface": "core",
+      "samples": 15,
+      "maxRegressionPercent": 10,
+      "minAbsoluteDeltaMs": 0.25
+    }
+  }
+}
