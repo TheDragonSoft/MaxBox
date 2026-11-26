@@ -6,3 +6,4 @@ Immutable records of architectural choices. Once accepted, never edit — supers
 |---|---|---|---|
 | [0001](./0001-forgejo-first-git-and-ci.md) | Forgejo-first Git remote & split Forgejo/GitHub CI | 2026-11-26 | Accepted |
 | [0002](./0002-windows-first-hybrid-architecture.md) | Windows-first hybrid architecture & DevBox MSVC cross-compilation | 2026-11-26 | Accepted |
+| [0003](./0003-v1-product-and-ui-architecture.md) | MegaBox v1 product, UI shell & core architecture | 2026-11-26 | Accepted |
