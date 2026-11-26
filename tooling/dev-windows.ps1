@@ -26,7 +26,17 @@ if (Test-Path $wv2Key) {
     Write-Host "  [INFO] WebView2 registry key not found (included natively on Windows 11)." -ForegroundColor Yellow
 }
 
-Write-Host "==> Running native Windows fmt, clippy, tests & build..." -ForegroundColor Cyan
+Write-Host "==> Installing, testing & building apps/ui..." -ForegroundColor Cyan
+& pnpm install --frozen-lockfile
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+& pnpm run check:ui
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+& pnpm run build:ui
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+Write-Host "==> Running native Windows fmt, clippy, tests & Tauri build..." -ForegroundColor Cyan
 & cargo fmt --all --check
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

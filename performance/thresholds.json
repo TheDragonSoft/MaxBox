@@ -22,6 +22,18 @@
       "samples": 15,
       "maxRegressionPercent": 10,
       "minAbsoluteDeltaMs": 0.25
+    },
+    "catalog_fts_search_10k": {
+      "surface": "core",
+      "samples": 15,
+      "maxRegressionPercent": 10,
+      "minAbsoluteDeltaMs": 0.5
+    },
+    "smart_collection_eval_10k": {
+      "surface": "core",
+      "samples": 15,
+      "maxRegressionPercent": 10,
+      "minAbsoluteDeltaMs": 0.5
     }
   }
 }

@@ -214,7 +214,7 @@ export function Box3DCanvas({
         className={`${className} mb-panel flex flex-col items-center justify-center p-4 text-center`}
       >
         <div className="text-xs uppercase tracking-widest text-[var(--mb-accent)] mb-2">
-          3D Box ({boxProfile.replace("_", " ")})
+          3D Box ({boxProfile.replace(/_/g, " ")})
         </div>
         <div className="font-bold text-lg">{title}</div>
         <div className="text-xs text-[var(--mb-text-muted)] mt-1">{platformName}</div>

@@ -6,7 +6,7 @@ _Current system architecture. Architectural decisions and trade-offs live in [`d
 
 - **Pure Core (`crates/megabox-core`):** Platform-agnostic Rust domain library owning canonical `Game` + `LaunchTarget` models, SQLite (`WAL` + `FTS5`) persistence, storefront/ROM manifest parsers, Smart Collection evaluators, scraper orchestration, and `#[cfg(target_os = "windows")]` path adapters. Zero WebView2/Win32 coupling so host unit and `agent-kit perf` tests run hermetically on `devbox`.
 - **Windows Shell (`crates/megabox-win`):** Thin Tauri v2 + Windows WebView2 host (`megabox.exe`, release `windows_subsystem = "windows"`) attaching native Windows adapters: gamepad daemon (`gilrs`/Win32), launch & playtime monitors, WASAPI master volume, monitor selection, Credential Manager keyring, HTTP Range media protocol, and typed Rust↔TS IPC (`tauri-specta` / `ts-rs`).
-- **Unified 10-Foot UI (planned `apps/ui`):** Controller-first React + TypeScript + Three.js (WebGL) interface with full mouse/keyboard support in the same UI (no separate desktop manager) and standalone browser/Playwright dev/E2E parity on `devbox`.
+- **Unified 10-Foot UI (`apps/ui`):** Controller-first React 19 + TypeScript + Tailwind v4 + Three.js (WebGL) interface with full mouse/keyboard support in the same UI (no separate desktop manager) and standalone browser/Playwright dev/E2E parity on `devbox`.
 
 ## 2. Catalog, Ingestion & Media Boundaries
 
@@ -30,7 +30,7 @@ _Current system architecture. Architectural decisions and trade-offs live in [`d
 ```text
 .forgejo/workflows/   # Fast Forgejo Actions CI + x86_64-pc-windows-msvc cross-build (devbox-host)
 .github/workflows/    # Native windows-latest builds, NSIS/ZIP releases, SemVer rollups & perf gates
-apps/ui/              # (Planned) React + TypeScript + Three.js 10-foot UI & Playwright E2E suite
+apps/ui/              # React 19 + TypeScript + Three.js 10-foot UI, Vitest & Playwright E2E suite
 changes/              # In-flight branch handoff & SemVer fragments
 crates/megabox-core/  # Pure domain logic, SQLite/FTS5 catalog, parsers, smart collections & perf sampler
 crates/megabox-win/   # Tauri v2 + Windows WebView2 shell, gamepad daemon, launch tracker & OS adapters

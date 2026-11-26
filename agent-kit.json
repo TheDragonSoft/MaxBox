@@ -3,10 +3,13 @@
   "versionFile": "version.json",
   "versionSinks": [
     { "path": "Cargo.toml", "type": "toml" },
-    { "path": "package.json", "type": "json" }
+    { "path": "package.json", "type": "json" },
+    { "path": "apps/ui/package.json", "type": "json" },
+    { "path": "crates/megabox-win/tauri.conf.json", "type": "json" }
   ],
   "surfaces": {
     "crates": "core",
+    "apps": "web",
     "tooling": "tooling",
     "performance": "perf",
     ".forgejo": "ci",
@@ -20,6 +23,12 @@
       "cargo clippy --workspace --all-targets -- -D warnings",
       "cargo test --workspace",
       "./tooling/check-windows.sh check"
+    ],
+    "web": [
+      "pnpm --filter @megabox/ui typecheck",
+      "pnpm --filter @megabox/ui test:unit",
+      "pnpm --filter @megabox/ui build",
+      "pnpm --filter @megabox/ui test:e2e"
     ]
   },
   "forgejo": {

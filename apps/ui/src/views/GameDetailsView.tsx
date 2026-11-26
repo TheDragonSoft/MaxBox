@@ -85,7 +85,7 @@ export function GameDetailsView() {
               className="w-full h-80"
             />
             <div className="text-center text-[11px] text-[var(--mb-text-muted)] mt-2">
-              Drag or tilt Right Stick to inspect 3D Box ({box_profile.replace("_", " ")})
+              Drag or tilt Right Stick to inspect 3D Box ({box_profile.replace(/_/g, " ")})
             </div>
           </div>
 

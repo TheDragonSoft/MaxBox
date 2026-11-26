@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # Cross-check or cross-compile native Windows MSVC binaries (`x86_64-pc-windows-msvc`)
-# on `devbox` using `lld-link` + LLVM 18 against the cached MSVC/Windows SDK (~0.3s),
+# on `devbox` using `lld-link` + LLVM 18 against the cached MSVC/Windows SDK,
 # falling back to `cargo-xwin` automatically if the cache has not been initialized yet.
 
 if [[ -d "/usr/lib/llvm-18/bin" ]]; then
@@ -17,6 +17,18 @@ XWIN_DIR="${XWIN_CACHE_DIR:-${HOME}/.cache/cargo-xwin/xwin}"
 CRT_LIB="${XWIN_DIR}/crt/lib/x86_64"
 SDK_UM_LIB="${XWIN_DIR}/sdk/lib/um/x86_64"
 SDK_UCRT_LIB="${XWIN_DIR}/sdk/lib/ucrt/x86_64"
+
+ensure_frontend_dist() {
+  if [[ ! -f "apps/ui/dist/index.html" ]]; then
+    if command -v pnpm >/dev/null 2>&1 && [[ -d "apps/ui/node_modules" ]]; then
+      echo "==> Building apps/ui frontend bundle before Windows build..."
+      pnpm --filter @megabox/ui build
+    else
+      mkdir -p apps/ui/dist
+      printf '<!doctype html><html><body>MegaBox UI</body></html>\n' > apps/ui/dist/index.html
+    fi
+  fi
+}
 
 run_cargo_win() {
   local subcmd="$1"
@@ -41,11 +53,13 @@ run_cargo_win() {
 
 case "${MODE}" in
   check)
+    ensure_frontend_dist
     echo "==> Cross-checking MegaBox workspace for ${TARGET}..."
     run_cargo_win check --workspace --all-targets
     run_cargo_win clippy --workspace --all-targets -- -D warnings
     ;;
   build)
+    ensure_frontend_dist
     echo "==> Cross-compiling MegaBox debug .exe for ${TARGET}..."
     run_cargo_win build --workspace
     EXE_PATH="target/${TARGET}/debug/megabox.exe"
@@ -54,6 +68,7 @@ case "${MODE}" in
     fi
     ;;
   release)
+    ensure_frontend_dist
     echo "==> Cross-compiling MegaBox release .exe for ${TARGET}..."
     run_cargo_win build --workspace --release
     EXE_PATH="target/${TARGET}/release/megabox.exe"

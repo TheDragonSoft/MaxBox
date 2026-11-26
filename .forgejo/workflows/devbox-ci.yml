@@ -1,6 +1,6 @@
 name: DevBox Fast CI
 
-# Fast single-pass local CI on devbox-runner (warm Rust/xwin/pnpm caches + 14-day artifact retention).
+# Fast single-pass local CI on devbox-runner (warm Rust/xwin/pnpm/Playwright caches + 14-day artifact retention).
 # Because `.forgejo/workflows/` exists, Forgejo ignores `.github/workflows/`.
 
 on:
@@ -11,7 +11,7 @@ on:
 
 jobs:
   fast-check:
-    name: Hygiene, Host Tests & Windows Cross-Build (devbox-host)
+    name: Hygiene, UI E2E, Rust Tests & Windows Cross-Build (devbox-host)
     runs-on: devbox-host
     steps:
       - uses: actions/checkout@v4
@@ -25,13 +25,20 @@ jobs:
           else
             npx --yes @gordythekat/agent-kit gate --ci
           fi
-      - name: Rust host fmt, clippy & unit tests
+      - name: Install UI workspace dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Frontend typecheck, Vitest unit tests, production build & Playwright E2E
+        run: |
+          pnpm run check:ui
+          pnpm run build:ui
+          pnpm run test:e2e
+      - name: Rust host fmt, clippy & unit/fixture/property/contract tests
         run: |
           export PATH="$HOME/.cargo/bin:$PATH"
           cargo fmt --all --check
           cargo clippy --workspace --all-targets -- -D warnings
           cargo test --workspace
-      - name: Windows x86_64 MSVC cross-check & .exe build
+      - name: Windows x86_64 MSVC cross-check & Tauri megabox.exe build
         run: |
           ./tooling/check-windows.sh check
           ./tooling/check-windows.sh build

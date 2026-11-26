@@ -4,23 +4,26 @@ _Live snapshot & canonical verification commands (`<= 100` lines, enforced by `a
 
 ## Snapshot
 
-- **Current Version:** `0.1.0` (source of truth: `version.json`; synced sinks: `Cargo.toml`, `package.json`)
-- **Primary Target:** Windows 10/11 `x86_64-pc-windows-msvc` ([ADR-0002](./adr/0002-windows-first-hybrid-architecture.md))
+- **Current Version:** `0.1.0` (source of truth: `version.json`; synced sinks: `Cargo.toml`, `package.json`, `apps/ui/package.json`, `crates/megabox-win/tauri.conf.json`)
+- **Primary Target:** Windows 10/11 `x86_64-pc-windows-msvc` ([ADR-0002](./adr/0002-windows-first-hybrid-architecture.md), [ADR-0003](./adr/0003-v1-product-and-ui-architecture.md))
 - **Primary Remote:** `origin` = Forgejo (`git@forgejo:GordyTheKat/MegaBox.git`, auto-mirrored to GitHub `TheDragonSoft/MegaBox`)
-- **CI:** Fast host + Windows `.exe` cross-checks in `.forgejo/workflows/devbox-ci.yml` (`devbox-host`); native `windows-latest` releases & perf gates in `.github/workflows/`
+- **CI:** Fast host UI E2E + Rust tests + Windows `.exe` cross-checks in `.forgejo/workflows/devbox-ci.yml` (`devbox-host`); native `windows-latest` NSIS/Portable ZIP releases & perf gates in `.github/workflows/`
 
 ## Canonical Verification Commands
 
 ```bash
 agent-kit doctor                  # Repo health: Forgejo remote, CI, hooks, docs, version sinks
 agent-kit preflight               # Worktrees, conflict radar, required gates
-agent-kit version --check         # Verify Cargo.toml & package.json match version.json
+agent-kit version --check         # Verify all 4 version sinks match version.json
 agent-kit gate --hook pre-commit  # Docs budgets/allowlist, secrets, fragments
+pnpm run check:ui                 # TypeScript strict check + Vitest unit tests
+pnpm run build:ui                 # Vite production build (React + Tailwind v4 + Three.js)
+pnpm run test:e2e                 # Playwright 10-foot E2E against zero-PII mock backend
 cargo fmt --all --check           # Rust formatting gate
 cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace            # Pure core unit & honesty tests
+cargo test --workspace            # Core SQLite/FTS5, importers, scrapers, Range & bindings.ts
 ./tooling/check-windows.sh check  # Cross-check & clippy against x86_64-pc-windows-msvc
-./tooling/check-windows.sh build  # Cross-compile debug megabox.exe (~0.3s)
+./tooling/check-windows.sh build  # Cross-compile Tauri v2 Windows debug megabox.exe
 ```
 
 ## Quick Links

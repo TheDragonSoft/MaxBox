@@ -32,7 +32,7 @@ export function PlatformWheelView() {
               </div>
               <span className="inline-flex items-center gap-1 text-[11px] text-[var(--mb-text-muted)] bg-white/5 px-2.5 py-1 rounded-full">
                 <Box className="w-3 h-3" />
-                {plat.box_profile.replace("_", " ")}
+                {plat.box_profile.replace(/_/g, " ")}
               </span>
             </div>
             <div>
