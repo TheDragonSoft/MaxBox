@@ -278,11 +278,15 @@ pub struct Game {
     pub max_players: Option<u8>,
     pub favorite: bool,
     pub hidden: bool,
+    #[specta(type = f64)]
     pub playtime_secs: u64,
+    #[specta(type = Option<f64>)]
     pub last_played_at: Option<i64>,
     pub default_target_id: Option<String>,
     pub locked_fields: FieldLockMask,
+    #[specta(type = f64)]
     pub created_at: i64,
+    #[specta(type = f64)]
     pub updated_at: i64,
 }
 
@@ -405,11 +409,15 @@ pub struct Collection {
 /// Honest play session log (`duration_secs = None` & `tracked = false` when OS tracking wasn't possible).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct PlaySession {
+    #[specta(type = f64)]
     pub id: i64,
     pub game_id: String,
     pub target_id: String,
+    #[specta(type = f64)]
     pub started_at: i64,
+    #[specta(type = Option<f64>)]
     pub ended_at: Option<i64>,
+    #[specta(type = Option<f64>)]
     pub duration_secs: Option<u64>,
     pub tracked: bool,
 }

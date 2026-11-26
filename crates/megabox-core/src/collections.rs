@@ -32,7 +32,9 @@ pub enum SmartRule {
         min: u8,
     },
     PlaytimeRange {
+        #[specta(type = Option<f64>)]
         min_secs: Option<u64>,
+        #[specta(type = Option<f64>)]
         max_secs: Option<u64>,
     },
     NeverPlayed,
