@@ -1,36 +1,15 @@
-//! Pure core domain primitives and platform-scoped path resolution for MegaBox.
-//! Concrete storefront, scraper, and theme modules will be finalized via `/grill-me` and `/plan`.
+//! Pure core domain primitives, SQLite WAL+FTS5 catalog, Smart Collections,
+//! portable config/media paths, and Kiosk PIN security for MegaBox (ADR-0003).
+
+pub mod collections;
+pub mod config;
+pub mod db;
+pub mod kiosk;
+pub mod model;
+
+pub use model::GameRecord;
 
 use std::path::PathBuf;
-
-/// Honest representation of a discovered game entry (missing metadata stays `None`, never fabricated).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GameRecord {
-    pub id: String,
-    pub title: String,
-    pub platform: String,
-    pub release_year: Option<u16>,
-    pub developer: Option<String>,
-}
-
-impl GameRecord {
-    /// Creates a record with normalized non-empty title/platform and honest `None` optional fields.
-    pub fn new(raw_title: &str, raw_platform: &str) -> Option<Self> {
-        let title = raw_title.trim();
-        let platform = raw_platform.trim();
-        if title.is_empty() || platform.is_empty() {
-            return None;
-        }
-        let slug = slugify_id(platform, title);
-        Some(Self {
-            id: slug,
-            title: title.to_owned(),
-            platform: platform.to_owned(),
-            release_year: None,
-            developer: None,
-        })
-    }
-}
 
 /// Produces a deterministic, filesystem-safe lowercase ID across Windows and POSIX.
 pub fn slugify_id(platform: &str, title: &str) -> String {
@@ -97,6 +76,16 @@ pub const fn target_platform_label() -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::collections::SmartRule;
+    use crate::config::{resolve_media_file, AppConfig, AppPaths, PORTABLE_MARKER_FILE};
+    use crate::db::{build_fts_query, CatalogDb};
+    use crate::kiosk::{hash_pin, require_unlocked, verify_pin, KioskAction, KioskError};
+    use crate::model::{
+        Collection, CollectionKind, FieldLockMask, Game, GameMetadataPatch, LaunchSource,
+        LaunchTarget, MediaAsset, MediaAssetKind, ScrapedMetadata,
+    };
+    use proptest::prelude::*;
+    use tempfile::tempdir;
 
     #[test]
     fn game_record_preserves_honest_missing_fields() {
@@ -112,6 +101,7 @@ mod tests {
     fn rejects_blank_title_or_platform() {
         assert!(GameRecord::new("   ", "Steam").is_none());
         assert!(GameRecord::new("Hades", "").is_none());
+        assert!(Game::new("   ", "windows", 0).is_none());
     }
 
     #[test]
@@ -119,5 +109,192 @@ mod tests {
         let dir = default_app_data_dir();
         let name = dir.file_name().and_then(|s| s.to_str()).unwrap_or_default();
         assert!(name.eq_ignore_ascii_case("megabox"));
+    }
+
+    #[test]
+    fn portable_marker_overrides_app_data_dir_and_persists_toml() {
+        let tmp = tempdir().expect("tempdir");
+        std::fs::write(tmp.path().join(PORTABLE_MARKER_FILE), "").expect("marker");
+        let paths = AppPaths::resolve(Some(tmp.path()));
+        assert!(paths.portable);
+        assert!(paths.data_dir.ends_with("data"));
+        paths.ensure_dirs().expect("dirs");
+
+        let cfg = AppConfig {
+            media_root: Some(tmp.path().join("MediaDrive").to_string_lossy().into_owned()),
+            active_theme: "neon-arcade".to_owned(),
+            ..AppConfig::default()
+        };
+        let settings_path = std::path::Path::new(&paths.settings_path);
+        cfg.save(settings_path).expect("save toml");
+        let loaded = AppConfig::load(settings_path).expect("load toml");
+        assert_eq!(loaded, cfg);
+
+        let media_file = resolve_media_file(
+            &cfg.effective_media_root(&paths),
+            "Super Nintendo",
+            MediaAssetKind::BoxFront,
+            "chrono-trigger",
+            "png",
+        );
+        assert!(media_file.to_string_lossy().contains("Super Nintendo"));
+        assert!(media_file.to_string_lossy().contains("Box Front"));
+    }
+
+    #[test]
+    fn kiosk_pin_hashes_with_argon2_and_gates_actions() {
+        assert_eq!(hash_pin("123").unwrap_err(), KioskError::InvalidPinFormat);
+        assert_eq!(hash_pin("12Z4").unwrap_err(), KioskError::InvalidPinFormat);
+
+        let hash = hash_pin("udlr").expect("valid controller pin");
+        assert!(hash.starts_with("$argon2id$"));
+        assert!(!hash.contains("UDLR"));
+        assert!(verify_pin("UDLR", &hash).expect("verify"));
+        assert!(!verify_pin("ABXY", &hash).expect("wrong pin"));
+
+        assert_eq!(
+            require_unlocked(true, KioskAction::OpenSettings),
+            Err(KioskError::Locked)
+        );
+        assert!(require_unlocked(false, KioskAction::PowerShutdown).is_ok());
+    }
+
+    #[test]
+    fn catalog_fts_field_locks_smart_collections_and_honest_sessions() {
+        let db = CatalogDb::open_in_memory().expect("in-memory db");
+        let mut g1 = Game::new("The Legend of Zelda: A Link to the Past", "snes", 1000).unwrap();
+        g1.release_year = Some(1991);
+        g1.developer = Some("Nintendo".to_owned());
+        g1.genres = vec!["Action".to_owned(), "Adventure".to_owned()];
+        g1.max_players = Some(1);
+        db.upsert_game(&g1).expect("insert g1");
+
+        let mut g2 = Game::new("Super Mario Kart", "snes", 1001).unwrap();
+        g2.release_year = Some(1992);
+        g2.developer = Some("Nintendo".to_owned());
+        g2.genres = vec!["Racing".to_owned()];
+        g2.max_players = Some(2);
+        g2.favorite = true;
+        db.upsert_game(&g2).expect("insert g2");
+
+        let target = LaunchTarget {
+            id: "t1".to_owned(),
+            game_id: g1.id.clone(),
+            source: LaunchSource::Emulator {
+                emulator_id: "retroarch-snes9x".to_owned(),
+                core_name: Some("snes9x".to_owned()),
+                rom_path: "/roms/snes/zelda.sfc".to_owned(),
+                disc_paths: vec![],
+            },
+            label: "USA".to_owned(),
+            region: Some("USA".to_owned()),
+            installed: true,
+            pre_launch_cmd: None,
+            post_exit_cmd: None,
+        };
+        db.upsert_launch_target(&target).expect("insert target");
+
+        // FTS5 prefix search
+        let found = db.search_games_fts("Zeld", false, 10).expect("fts search");
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].id, g1.id);
+
+        // User edit locks title & release_year; subsequent scrape only fills unlocked fields
+        let edited = db
+            .apply_user_metadata_patch(
+                &g1.id,
+                &GameMetadataPatch {
+                    title: Some("Zelda: ALttP (Custom)".to_owned()),
+                    release_year: Some(Some(1992)),
+                    lock_edited_fields: true,
+                    ..GameMetadataPatch::default()
+                },
+            )
+            .expect("patch");
+        assert!(edited.locked_fields.contains(FieldLockMask::TITLE));
+        assert!(edited.locked_fields.contains(FieldLockMask::RELEASE_YEAR));
+
+        let after_scrape = db
+            .apply_scraped_metadata(
+                &g1.id,
+                &ScrapedMetadata {
+                    title: Some("Scraped Title Should Be Ignored".to_owned()),
+                    release_year: Some(1991),
+                    publisher: Some("Nintendo of America".to_owned()),
+                    ..ScrapedMetadata::default()
+                },
+            )
+            .expect("scrape merge");
+        assert_eq!(after_scrape.title, "Zelda: ALttP (Custom)");
+        assert_eq!(after_scrape.release_year, Some(1992));
+        assert_eq!(
+            after_scrape.publisher.as_deref(),
+            Some("Nintendo of America")
+        );
+
+        // Locked media asset refuses overwrite from scraper
+        let user_box = MediaAsset {
+            game_id: g1.id.clone(),
+            kind: MediaAssetKind::BoxFront,
+            path: "SNES/Box Front/custom.png".to_owned(),
+            source: "user".to_owned(),
+            locked: true,
+        };
+        assert!(db.upsert_media_asset(&user_box, true).expect("user asset"));
+        let scraped_box = MediaAsset {
+            game_id: g1.id.clone(),
+            kind: MediaAssetKind::BoxFront,
+            path: "SNES/Box Front/scraped.png".to_owned(),
+            source: "steamgriddb".to_owned(),
+            locked: false,
+        };
+        assert!(!db.upsert_media_asset(&scraped_box, false).expect("blocked"));
+
+        // Smart collection SQL vs in-memory parity
+        let coop_col = Collection {
+            id: "smart:snes-coop".to_owned(),
+            name: "SNES Co-op".to_owned(),
+            kind: CollectionKind::Smart,
+            smart_rule: Some(SmartRule::All {
+                rules: vec![
+                    SmartRule::Platform {
+                        platform_id: "snes".to_owned(),
+                    },
+                    SmartRule::MinPlayers { min: 2 },
+                ],
+            }),
+            pinned: false,
+        };
+        db.upsert_collection(&coop_col).expect("upsert col");
+        let sql_res = db
+            .query_collection_games("smart:snes-coop", false)
+            .expect("query smart");
+        assert_eq!(sql_res.len(), 1);
+        assert_eq!(sql_res[0].id, g2.id);
+
+        // Honest play sessions: untracked session never fabricates playtime_secs
+        let untracked = db
+            .record_play_session(&g1.id, "t1", 2000, Some(2600), Some(600), false)
+            .expect("untracked");
+        assert_eq!(untracked.duration_secs, None);
+        assert_eq!(db.get_game(&g1.id).unwrap().unwrap().playtime_secs, 0);
+
+        let tracked = db
+            .record_play_session(&g1.id, "t1", 3000, Some(3900), Some(900), true)
+            .expect("tracked");
+        assert_eq!(tracked.duration_secs, Some(900));
+        let refreshed = db.get_game(&g1.id).unwrap().unwrap();
+        assert_eq!(refreshed.playtime_secs, 900);
+        assert_eq!(refreshed.last_played_at, Some(3000));
+    }
+
+    proptest! {
+        #[test]
+        fn slugify_and_fts_sanitizer_never_panic(a in ".*", b in ".*") {
+            let slug = slugify_id(&a, &b);
+            prop_assert!(!slug.contains('/'));
+            prop_assert!(!slug.contains('\\'));
+            let _ = build_fts_query(&a);
+        }
     }
 }

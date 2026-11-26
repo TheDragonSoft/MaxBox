@@ -11,6 +11,19 @@ edition = "2021"
 license = "MIT"
 rust-version = "1.80"
 
+[workspace.dependencies]
+argon2 = "0.5"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "serde"] }
+proptest = "1"
+rand_core = { version = "0.6", features = ["getrandom"] }
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+specta = { version = "=2.0.0-rc.28", features = ["derive"] }
+tempfile = "3"
+thiserror = "2"
+toml = "0.8"
+
 [workspace.lints.rust]
 unsafe_code = "warn"
 
