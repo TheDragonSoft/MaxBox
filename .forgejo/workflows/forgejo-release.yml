@@ -1,0 +1,57 @@
+name: Forgejo Windows Portable Release
+
+# Triggered on annotated release tags (`v*`) or manual dispatch on Forgejo (`devbox-host`).
+# Cross-compiles release Windows GUI `megabox.exe`, packages Portable ZIP + SHA256SUMS.txt,
+# and publishes them directly to Forgejo's Releases page.
+# Full NSIS `.exe` installer builds continue to run on GitHub Actions `windows-latest`.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing Git tag to publish (defaults to current ref name)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  forgejo-release:
+    name: Cross-Compile Release Win64 & Publish to Forgejo Releases (devbox-host)
+    runs-on: devbox-host
+    timeout-minutes: 30
+    env:
+      CARGO_TARGET_DIR: /home/dev/.cache/megabox-ci-target
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Resolve release tag
+        id: meta
+        run: |
+          TAG="${{ inputs.tag }}"
+          if [[ -z "${TAG}" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          fi
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "Publishing Forgejo Release for tag: ${TAG}"
+      - name: Build 10-foot UI production bundle
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build:ui
+      - name: Cross-compile optimized Windows GUI release megabox.exe
+        run: |
+          export PATH="/usr/lib/llvm-18/bin:$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+          ./tooling/check-windows.sh release
+      - name: Publish Release & Portable Assets to Forgejo Releases Page
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FORGEJO_API_URL: ${{ github.api_url }}
+        run: |
+          python3 ./tooling/publish-forgejo-release.py \
+            --tag "${{ steps.meta.outputs.tag }}" \
+            --exe "${CARGO_TARGET_DIR}/x86_64-pc-windows-msvc/release/megabox.exe" \
+            --changelog CHANGELOG.md
