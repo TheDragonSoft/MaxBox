@@ -82,11 +82,23 @@ pub fn migrate_legacy_brand_data_dir(new_data_dir: &std::path::Path) -> Result<b
         .map_err(|e| format!("legacy data-dir migration failed: {e}"))?;
 
     // settings.toml may hold absolute media paths under the legacy prefix.
+    // TOML escapes backslashes on Windows (`\\` in file bytes), so both the
+    // raw and the escaped forms of the legacy prefix must be handled.
     let settings = new_data_dir.join(config::SETTINGS_FILE_NAME);
     if let Ok(content) = std::fs::read_to_string(&settings) {
-        let legacy_prefix = legacy.to_string_lossy().into_owned();
-        if content.contains(&legacy_prefix) {
-            let updated = content.replace(&legacy_prefix, &new_data_dir.to_string_lossy());
+        let legacy_raw = legacy.to_string_lossy().into_owned();
+        let legacy_escaped = legacy_raw.replace('\\', "\\\\");
+        let modern_raw = new_data_dir.to_string_lossy().into_owned();
+        let modern_escaped = modern_raw.replace('\\', "\\\\");
+
+        let updated = if content.contains(&legacy_raw) {
+            Some(content.replace(&legacy_raw, &modern_raw))
+        } else if content.contains(&legacy_escaped) {
+            Some(content.replace(&legacy_escaped, &modern_escaped))
+        } else {
+            None
+        };
+        if let Some(updated) = updated {
             if let Err(err) = std::fs::write(&settings, updated) {
                 return Err(format!(
                     "settings.toml media-root rewrite failed after migration: {err}"
@@ -139,7 +151,33 @@ mod tests {
         assert!(modern.join("catalog.db").is_file());
         let settings =
             std::fs::read_to_string(modern.join(crate::config::SETTINGS_FILE_NAME)).expect("read");
+        // The TOML-escaped modern prefix must be present and no legacy trace
+        // may remain (covers the Windows backslash-escaping path).
         assert!(settings.contains(&modern.to_string_lossy().replace('\\', "\\\\")));
+        assert!(!settings.contains("MegaBox"));
+    }
+
+    #[test]
+    fn legacy_brand_migration_rewrites_raw_prefixed_settings() {
+        let base = tempfile::tempdir().expect("tempdir");
+        let legacy = base.path().join("MegaBox");
+        let modern = base.path().join("MaxBox");
+        std::fs::create_dir_all(&legacy).expect("legacy dir");
+        // Raw (non-TOML-escaped) prefix, as stored on forward-slash platforms.
+        std::fs::write(
+            legacy.join(crate::config::SETTINGS_FILE_NAME),
+            format!(
+                "[config]\nmedia_root = \"{}/media\"\n",
+                legacy.to_string_lossy()
+            ),
+        )
+        .expect("settings");
+
+        let migrated = migrate_legacy_brand_data_dir(&modern).expect("migration ok");
+        assert!(migrated);
+        let settings =
+            std::fs::read_to_string(modern.join(crate::config::SETTINGS_FILE_NAME)).expect("read");
+        assert!(settings.contains(modern.to_string_lossy().as_ref()));
         assert!(!settings.contains("MegaBox"));
     }
 
