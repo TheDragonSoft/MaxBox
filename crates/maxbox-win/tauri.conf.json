@@ -1,0 +1,52 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "MaxBox",
+  "version": "0.4.0",
+  "identifier": "org.thedragonsoft.maxbox",
+  "build": {
+    "beforeDevCommand": "pnpm --filter @maxbox/ui dev",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "pnpm --filter @maxbox/ui build",
+    "frontendDist": "../../apps/ui/dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "MaxBox",
+        "width": 1920,
+        "height": 1080,
+        "minWidth": 1280,
+        "minHeight": 720,
+        "decorations": true,
+        "fullscreen": false,
+        "resizable": true,
+        "center": true,
+        "backgroundColor": "#0e141b"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' maxbox-media: http://maxbox-media.localhost https://maxbox-media.localhost; img-src 'self' data: blob: maxbox-media: http://maxbox-media.localhost https://maxbox-media.localhost https://shared.fastly.steamstatic.com https://cdn.cloudflare.steamstatic.com https://steamcdn-a.akamaihd.net; media-src 'self' blob: maxbox-media: http://maxbox-media.localhost https://maxbox-media.localhost; style-src 'self' 'unsafe-inline'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "embedBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}

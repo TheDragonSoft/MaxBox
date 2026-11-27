@@ -36,7 +36,7 @@ export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
-/** Converts a local media asset path into a `megabox-media://` Range-streamable URL inside Tauri. */
+/** Converts a local media asset path into a `maxbox-media://` Range-streamable URL inside Tauri. */
 export function resolveMediaUrl(rawPath: string | null | undefined): string | null {
   if (!rawPath) return null;
   if (
@@ -54,11 +54,11 @@ export function resolveMediaUrl(rawPath: string | null | undefined): string | nu
     .join("/");
   const isWin = typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent);
   return isWin
-    ? `http://megabox-media.localhost/${encoded}`
-    : `megabox-media://localhost/${encoded}`;
+    ? `http://maxbox-media.localhost/${encoded}`
+    : `maxbox-media://localhost/${encoded}`;
 }
 
-export interface MegaBoxApi {
+export interface MaxBoxApi {
   getBootstrap(): Promise<BootstrapSnapshot_Serialize>;
   saveSettings(next: AppConfig_Deserialize): Promise<AppConfig_Serialize>;
   completeOnboarding(activeTheme: string, mediaRoot: string | null): Promise<AppConfig_Serialize>;
@@ -172,7 +172,7 @@ function slugifyMock(platform: string, title: string): string {
   return `${clean(platform)}:${clean(title)}`;
 }
 
-function createMockApi(): MegaBoxApi {
+function createMockApi(): MaxBoxApi {
   let config: AppConfig_Serialize = {
     media_root: null,
     active_theme: "steam-dark",
@@ -530,11 +530,11 @@ function createMockApi(): MegaBoxApi {
         version: "0.3.0",
         target_platform: "browser-dev-mock",
         paths: {
-          data_dir: "%LOCALAPPDATA%\\MegaBox",
-          db_path: "%LOCALAPPDATA%\\MegaBox\\catalog.db",
-          settings_path: "%LOCALAPPDATA%\\MegaBox\\settings.toml",
-          themes_dir: "%LOCALAPPDATA%\\MegaBox\\themes",
-          default_media_root: "%LOCALAPPDATA%\\MegaBox\\media",
+          data_dir: "%LOCALAPPDATA%\\MaxBox",
+          db_path: "%LOCALAPPDATA%\\MaxBox\\catalog.db",
+          settings_path: "%LOCALAPPDATA%\\MaxBox\\settings.toml",
+          themes_dir: "%LOCALAPPDATA%\\MaxBox\\themes",
+          default_media_root: "%LOCALAPPDATA%\\MaxBox\\media",
           portable: false,
         },
         config: { ...config },
@@ -864,7 +864,7 @@ function createMockApi(): MegaBoxApi {
   };
 }
 
-function createTauriApi(): MegaBoxApi {
+function createTauriApi(): MaxBoxApi {
   return {
     getBootstrap: () => commands.getBootstrap(),
     saveSettings: (next) => commands.saveSettings(next),
@@ -930,4 +930,4 @@ function createTauriApi(): MegaBoxApi {
   };
 }
 
-export const api: MegaBoxApi = isTauriRuntime() ? createTauriApi() : createMockApi();
+export const api: MaxBoxApi = isTauriRuntime() ? createTauriApi() : createMockApi();

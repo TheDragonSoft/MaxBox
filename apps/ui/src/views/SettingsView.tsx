@@ -5,7 +5,7 @@
 import React from "react";
 import { api } from "../ipc/client";
 import type { DetectedStorefronts, EmulatorProfile_Serialize, MonitorInfo, ScraperProviderInfo } from "../bindings";
-import { useMegaBoxStore } from "../store/useMegaBoxStore";
+import { useMaxBoxStore } from "../store/useMaxBoxStore";
 import { BpButton, BpToggle, SettingsRow, cx } from "../components/kit";
 import { Icon, type IconName } from "../components/icons";
 import { focusFirstIn } from "../input/focus";
@@ -47,7 +47,7 @@ const NAV: Array<{ id: SettingsPage; label: string; icon: IconName }> = [
 
 export default function SettingsView() {
   const [page, setPage] = React.useState<SettingsPage>("system");
-  const kioskLocked = useMegaBoxStore((s) => s.kiosk.locked);
+  const kioskLocked = useMaxBoxStore((s) => s.kiosk.locked);
 
   React.useEffect(() => {
     const raf = requestAnimationFrame(() => focusFirstIn());
@@ -94,7 +94,7 @@ export default function SettingsView() {
           <HonestPage title="Keyboard" note="The 10-foot on-screen keyboard opens with the search button in the Library toolbar." rows={[["On-screen keyboard", "Available"]]} />
         ) : null}
         {page === "customization" ? (
-          <HonestPage title="Customization" note="Theme support ships with the default dark console theme." rows={[["Theme", "MegaBox Dark"]]} />
+          <HonestPage title="Customization" note="Theme support ships with the default dark console theme." rows={[["Theme", "MaxBox Dark"]]} />
         ) : null}
         {page === "accessibility" ? (
           <HonestPage title="Accessibility" note="Full-controller navigation is built into every screen; keyboard testing uses arrow keys + Enter + Escape." rows={[["Controller navigation", "Always on"]]} />
@@ -103,16 +103,16 @@ export default function SettingsView() {
           <HonestPage title="Notifications" note="Session toasts appear while games launch and exit." rows={[["Session toasts", "Enabled"]]} />
         ) : null}
         {page === "friends" ? (
-          <HonestPage title="Friends & Chat" note="Friends & Chat is not part of MegaBox yet." rows={[]} />
+          <HonestPage title="Friends & Chat" note="Friends & Chat is not part of MaxBox yet." rows={[]} />
         ) : null}
         {page === "downloads" ? (
           <HonestPage title="Downloads" note="Library scans run from System → Rescan Library." rows={[]} />
         ) : null}
         {page === "cloud" ? (
-          <HonestPage title="Cloud" note="Cloud sync is not part of MegaBox yet." rows={[]} />
+          <HonestPage title="Cloud" note="Cloud sync is not part of MaxBox yet." rows={[]} />
         ) : null}
         {page === "in-game" ? (
-          <HonestPage title="In Game" note="The in-game overlay is not available in MegaBox yet." rows={[]} />
+          <HonestPage title="In Game" note="The in-game overlay is not available in MaxBox yet." rows={[]} />
         ) : null}
       </div>
     </div>
@@ -126,9 +126,9 @@ function PageTitle({ children }: { children: React.ReactNode }) {
 }
 
 function SystemPage() {
-  const boot = useMegaBoxStore((s) => s.boot);
-  const showToast = useMegaBoxStore((s) => s.showToast);
-  const refreshConfig = useMegaBoxStore((s) => s.refreshConfig);
+  const boot = useMaxBoxStore((s) => s.boot);
+  const showToast = useMaxBoxStore((s) => s.showToast);
+  const refreshConfig = useMaxBoxStore((s) => s.refreshConfig);
   const [storefronts, setStorefronts] = React.useState<DetectedStorefronts | null>(null);
   const [scrapers, setScrapers] = React.useState<ScraperProviderInfo[]>([]);
   const [emulators, setEmulators] = React.useState<EmulatorProfile_Serialize[]>([]);
@@ -143,7 +143,7 @@ function SystemPage() {
     <div>
       <PageTitle>System</PageTitle>
       <SettingsRow
-        title="MegaBox"
+        title="MaxBox"
         description={`Version v${boot?.version ?? "?"} · target ${boot?.target_platform ?? "?"}`}
       >
         <CheckForUpdateButton />
@@ -212,7 +212,7 @@ function SystemPage() {
 }
 
 function CheckForUpdateButton() {
-  const showToast = useMegaBoxStore((s) => s.showToast);
+  const showToast = useMaxBoxStore((s) => s.showToast);
   const [busy, setBusy] = React.useState(false);
   return (
     <BpButton
@@ -240,7 +240,7 @@ function CheckForUpdateButton() {
 }
 
 function DisplayPage() {
-  const showToast = useMegaBoxStore((s) => s.showToast);
+  const showToast = useMaxBoxStore((s) => s.showToast);
   const [monitors, setMonitors] = React.useState<MonitorInfo[]>([]);
   const [fullscreen, setFullscreen] = React.useState<Record<string, boolean>>({});
 
@@ -333,7 +333,7 @@ function AudioPage() {
 }
 
 function PowerPage() {
-  const showToast = useMegaBoxStore((s) => s.showToast);
+  const showToast = useMaxBoxStore((s) => s.showToast);
   const [armed, setArmed] = React.useState<"sleep" | "restart" | "shutdown" | "exit_app" | null>(null);
 
   const fire = (action: "sleep" | "restart" | "shutdown" | "exit_app") => {
@@ -352,7 +352,7 @@ function PowerPage() {
     { action: "sleep", label: "Sleep", hint: "Suspend the machine." },
     { action: "restart", label: "Restart", hint: "Reboot the machine." },
     { action: "shutdown", label: "Shut Down", hint: "Power off the machine." },
-    { action: "exit_app", label: "Exit MegaBox", hint: "Close the console UI." },
+    { action: "exit_app", label: "Exit MaxBox", hint: "Close the console UI." },
   ];
 
   return (
@@ -370,8 +370,8 @@ function PowerPage() {
 }
 
 function ControllerPage() {
-  const config = useMegaBoxStore((s) => s.config);
-  const patchConfig = useMegaBoxStore((s) => s.patchConfig);
+  const config = useMaxBoxStore((s) => s.config);
+  const patchConfig = useMaxBoxStore((s) => s.patchConfig);
   const [pads, setPads] = React.useState<Array<{ index: number; id: string; mapping: string }>>([]);
 
   React.useEffect(() => {
@@ -413,9 +413,9 @@ function ControllerPage() {
 }
 
 function StoragePage() {
-  const boot = useMegaBoxStore((s) => s.boot);
-  const config = useMegaBoxStore((s) => s.config);
-  const patchConfig = useMegaBoxStore((s) => s.patchConfig);
+  const boot = useMaxBoxStore((s) => s.boot);
+  const config = useMaxBoxStore((s) => s.config);
+  const patchConfig = useMaxBoxStore((s) => s.patchConfig);
   if (!boot || !config) return null;
   return (
     <div>

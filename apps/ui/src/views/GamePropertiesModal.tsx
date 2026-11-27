@@ -5,7 +5,7 @@
 import React from "react";
 import { api } from "../ipc/client";
 import type { GameDetails_Serialize } from "../bindings";
-import { useMegaBoxStore } from "../store/useMegaBoxStore";
+import { useMaxBoxStore } from "../store/useMaxBoxStore";
 import { BpButton, BpToggle, Modal, SettingsRow, cx, relativeTime } from "../components/kit";
 import { Icon } from "../components/icons";
 
@@ -37,7 +37,7 @@ export function GamePropertiesModal({
   details: GameDetails_Serialize;
   onClose: () => void;
 }) {
-  const showToast = useMegaBoxStore((s) => s.showToast);
+  const showToast = useMaxBoxStore((s) => s.showToast);
   const [page, setPage] = React.useState<PropsPage>("general");
   const [busy, setBusy] = React.useState(false);
   const { game, targets } = details;
@@ -207,7 +207,7 @@ export function GamePropertiesModal({
 
           {page === "recording" ? (
             <PageBlock title="Game Recording">
-              <SettingsRow title="Game Recording" description="Game recording is not available in MegaBox yet.">
+              <SettingsRow title="Game Recording" description="Game recording is not available in MaxBox yet.">
                 <BpToggle checked={false} disabled onChange={() => undefined} />
               </SettingsRow>
             </PageBlock>

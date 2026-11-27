@@ -3,18 +3,18 @@
  */
 import React from "react";
 import { api } from "../ipc/client";
-import { useMegaBoxStore } from "../store/useMegaBoxStore";
+import { useMaxBoxStore } from "../store/useMaxBoxStore";
 import { Modal, cx } from "./kit";
 import { Icon } from "./icons";
 
 export default function ProfilePanel() {
-  const open = useMegaBoxStore((s) => s.overlays.profile);
-  const boot = useMegaBoxStore((s) => s.boot);
-  const kiosk = useMegaBoxStore((s) => s.kiosk);
-  const navigate = useMegaBoxStore((s) => s.navigate);
-  const closeOverlay = useMegaBoxStore((s) => s.closeOverlay);
-  const openOverlay = useMegaBoxStore((s) => s.openOverlay);
-  const showToast = useMegaBoxStore((s) => s.showToast);
+  const open = useMaxBoxStore((s) => s.overlays.profile);
+  const boot = useMaxBoxStore((s) => s.boot);
+  const kiosk = useMaxBoxStore((s) => s.kiosk);
+  const navigate = useMaxBoxStore((s) => s.navigate);
+  const closeOverlay = useMaxBoxStore((s) => s.closeOverlay);
+  const openOverlay = useMaxBoxStore((s) => s.openOverlay);
+  const showToast = useMaxBoxStore((s) => s.showToast);
 
   const [checking, setChecking] = React.useState(false);
 
@@ -44,7 +44,7 @@ export default function ProfilePanel() {
           M
         </span>
         <div className="min-w-0 flex-1">
-          <div className="text-[26px] font-bold text-bp-blue">MegaBox Console</div>
+          <div className="text-[26px] font-bold text-bp-blue">MaxBox Console</div>
           <div className="mt-0.5 flex items-center gap-2 text-[15px] text-bp-blue">
             <span className="h-2 w-2 rounded-full bg-bp-green" />
             Online
@@ -92,7 +92,7 @@ export default function ProfilePanel() {
           onClick={() => void checkForUpdate()}
         />
         <div className="rounded-md bg-bp-panel px-6 py-4 text-[14px] text-bp-faint">
-          Sign-in is not part of MegaBox — everything runs locally against your own library.
+          Sign-in is not part of MaxBox — everything runs locally against your own library.
         </div>
       </div>
     </Modal>

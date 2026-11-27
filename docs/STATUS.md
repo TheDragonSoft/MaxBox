@@ -1,10 +1,10 @@
-# STATUS — MegaBox Operational Snapshot
+# STATUS — MaxBox Operational Snapshot
 
 _Live snapshot & canonical verification commands (`<= 100` lines, enforced by `agent-kit gate`). Log branch work via `agent-kit note`._
 
 ## Snapshot
 
-- **Current Version:** `0.4.0` (source of truth: `version.json`; synced sinks: `Cargo.toml`, `package.json`, `apps/ui/package.json`, `crates/megabox-win/tauri.conf.json`)
+- **Current Version:** `0.4.0` (source of truth: `version.json`; synced sinks: `Cargo.toml`, `package.json`, `apps/ui/package.json`, `crates/maxbox-win/tauri.conf.json`)
 - **Primary Target:** Windows 10/11 `x86_64-pc-windows-msvc` ([ADR-0002](./adr/0002-windows-first-hybrid-architecture.md), [ADR-0003](./adr/0003-v1-product-and-ui-architecture.md), [ADR-0004](./adr/0004-pure-steam-big-picture-ux.md))
 - **Primary Remote:** `origin` = Forgejo (`git@forgejo:GordyTheKat/MaxBox.git`)
 - **CI:** Fast host UI E2E + Rust tests + Windows `.exe` cross-checks in `.forgejo/workflows/devbox-ci.yml` (`devbox-host`); native `windows-latest` NSIS/Portable ZIP releases & perf gates in `.github/workflows/`
@@ -23,7 +23,7 @@ cargo fmt --all --check           # Rust formatting gate
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace            # Core SQLite/FTS5, importers, scrapers, Range & bindings.ts
 ./tooling/check-windows.sh check  # Cross-check & clippy against x86_64-pc-windows-msvc
-./tooling/check-windows.sh build  # Cross-compile Tauri v2 Windows debug megabox.exe
+./tooling/check-windows.sh build  # Cross-compile Tauri v2 Windows debug maxbox.exe
 ```
 
 ## Quick Links

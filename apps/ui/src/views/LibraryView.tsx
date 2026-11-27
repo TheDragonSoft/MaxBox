@@ -6,7 +6,7 @@
 import React from "react";
 import { api } from "../ipc/client";
 import type { Collection_Serialize, GameCard_Serialize } from "../bindings";
-import { useMegaBoxStore, type LibraryTab } from "../store/useMegaBoxStore";
+import { useMaxBoxStore, type LibraryTab } from "../store/useMaxBoxStore";
 import { BpButton, BpSelect, GameCapsule, PillTabs, cx } from "../components/kit";
 import { Icon } from "../components/icons";
 import { focusFirstIn } from "../input/focus";
@@ -30,12 +30,12 @@ const SORTS: Array<{ value: SortKey; label: string }> = [
 ];
 
 export default function LibraryView() {
-  const libraryTab = useMegaBoxStore((s) => s.libraryTab);
-  const setLibraryTab = useMegaBoxStore((s) => s.setLibraryTab);
-  const oskQuery = useMegaBoxStore((s) => s.oskQuery);
-  const searchQuery = useMegaBoxStore((s) => s.searchQuery);
-  const openOverlay = useMegaBoxStore((s) => s.openOverlay);
-  const navigate = useMegaBoxStore((s) => s.navigate);
+  const libraryTab = useMaxBoxStore((s) => s.libraryTab);
+  const setLibraryTab = useMaxBoxStore((s) => s.setLibraryTab);
+  const oskQuery = useMaxBoxStore((s) => s.oskQuery);
+  const searchQuery = useMaxBoxStore((s) => s.searchQuery);
+  const openOverlay = useMaxBoxStore((s) => s.openOverlay);
+  const navigate = useMaxBoxStore((s) => s.navigate);
 
   const [sort, setSort] = React.useState<SortKey>("title_asc");
   const [cards, setCards] = React.useState<GameCard_Serialize[] | null>(null);

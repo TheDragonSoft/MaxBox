@@ -1,10 +1,10 @@
-# MegaBox Testing & Performance Guide
+# MaxBox Testing & Performance Guide
 
 _Layered verification strategy following Homelab DevKit standards._
 
 ## 1. Verification Layers
 
-1. **Static & hygiene gates:** `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `./tooling/check-windows.sh check`, `pnpm --filter @megabox/ui typecheck`, and `agent-kit gate` (4-tier docs, zero secrets, 4 synced version sinks, Conventional Commits).
+1. **Static & hygiene gates:** `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `./tooling/check-windows.sh check`, `pnpm --filter @maxbox/ui typecheck`, and `agent-kit gate` (4-tier docs, zero secrets, 4 synced version sinks, Conventional Commits).
 2. **Unit & golden-fixture tests:**
    - Rust (`cargo test --workspace`): SQLite `WAL`+`FTS5`, Smart Collection SQL/in-memory parity, Argon2id Kiosk PIN, Steam VDF/ACF + nested hashed `librarycache` & CDN fallback, Epic `.item`, GOG `.info`, Xbox `MicrosoftGame.config`, standalone `.lnk`/`.exe`, `.m3u`/`.cue` multi-disc ROM collapsing, local drop-in media indexing, LaunchBox `Metadata.zip` streaming cache, HTTP `206` Range streaming + Windows/POSIX path confinement, and `tauri-specta` TypeScript export.
    - Frontend (`pnpm run check:ui`): Vitest controller classification/deduplication, Steam Big Picture Home/Library/Add Custom Game modal, and honesty `"—"` invariant checks.
@@ -18,8 +18,8 @@ Emit Schema v1 JSON via the deterministic zero-network sampler and compare:
 
 ```bash
 mkdir -p performance/results
-cargo run --release -p megabox-core --bin megabox-perf-sampler -- --revision base > performance/results/base.json
-cargo run --release -p megabox-core --bin megabox-perf-sampler -- --revision head > performance/results/head.json
+cargo run --release -p maxbox-core --bin maxbox-perf-sampler -- --revision base > performance/results/base.json
+cargo run --release -p maxbox-core --bin maxbox-perf-sampler -- --revision head > performance/results/head.json
 agent-kit perf compare \
   --base performance/results/base.json \
   --head performance/results/head.json \

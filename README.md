@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/screenshots/logo.svg" alt="MegaBox logo" width="640" />
+  <img src="docs/screenshots/logo.svg" alt="MaxBox logo" width="640" />
 </p>
 
-<h1 align="center">MegaBox</h1>
+<h1 align="center">MaxBox</h1>
 
 <p align="center">
   <strong>Your entire game library, on the big screen.</strong><br/>
@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home-whats-new.png" alt="MegaBox Home — spotlight carousel, Recent Games and What's New rails" width="100%" />
+  <img src="docs/screenshots/home-whats-new.png" alt="MaxBox Home — spotlight carousel, Recent Games and What's New rails" width="100%" />
 </p>
 
 ## ✨ Highlights
@@ -50,7 +50,7 @@ More views live on the [marketing website](https://thedragonsoft.github.io/MaxBo
 Grab the latest **NSIS installer** or **portable ZIP** from
 [GitHub Releases](https://github.com/TheDragonSoft/MaxBox/releases/latest) (also published on the
 [Forgejo releases page](https://git.zimaserver.dpdns.org/GordyTheKat/MaxBox/releases)).
-Drop a `portable.txt` next to `megabox.exe` to keep all data beside the executable.
+Drop a `portable.txt` next to `maxbox.exe` to keep all data beside the executable.
 
 ### Build from source
 
@@ -64,7 +64,7 @@ pnpm run check:ui            # TypeScript strict + Vitest unit tests
 pnpm run test:e2e            # Playwright 10-foot flow against the mock backend
 
 pnpm run check:host          # cargo fmt + clippy -D warnings + workspace tests
-pnpm run build:win           # cross-compile Windows megabox.exe (UI + Tauri bundle)
+pnpm run build:win           # cross-compile Windows maxbox.exe (UI + Tauri bundle)
 ```
 
 Native Windows development uses `.\tooling\dev-windows.ps1` (MSVC + WebView2).
@@ -97,7 +97,7 @@ Every screen is fully navigable by controller; keyboard mirrors the gamepad for 
 
 | Layer | Tech |
 |---|---|
-| Shell | **Tauri v2** + WebView2, `megabox-media://` Range streaming for artwork/video |
+| Shell | **Tauri v2** + WebView2, `maxbox-media://` Range streaming for artwork/video |
 | UI | **React 19**, TypeScript strict, Tailwind v4 design tokens, Zustand |
 | Core | Pure **Rust**: SQLite (WAL) + FTS5 catalog, storefront importers, scraper pipeline, XInput daemon |
 | Security | Argon2id Kiosk PIN hashing; zero secrets in the frontend |
@@ -112,7 +112,7 @@ Read [`CONTRIBUTING.md`](./CONTRIBUTING.md), branch from `main`
 
 <div align="center">
 
-**MegaBox** — developed on [Forgejo](https://git.zimaserver.dpdns.org/GordyTheKat/MaxBox) · mirrored to [GitHub](https://github.com/TheDragonSoft/MaxBox) · [marketing site](https://thedragonsoft.github.io/MaxBox/)
+**MaxBox** — developed on [Forgejo](https://git.zimaserver.dpdns.org/GordyTheKat/MaxBox) · mirrored to [GitHub](https://github.com/TheDragonSoft/MaxBox) · [marketing site](https://thedragonsoft.github.io/MaxBox/)
 
 *Independent open-source project — not affiliated with or endorsed by Valve Corporation.
 "Steam" and "Big Picture" are trademarks of Valve; LaunchBox Big Box is a trademark of its respective owner.

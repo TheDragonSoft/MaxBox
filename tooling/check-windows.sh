@@ -22,10 +22,10 @@ ensure_frontend_dist() {
   if [[ ! -f "apps/ui/dist/index.html" ]]; then
     if command -v pnpm >/dev/null 2>&1 && [[ -d "apps/ui/node_modules" ]]; then
       echo "==> Building apps/ui frontend bundle before Windows build..."
-      pnpm --filter @megabox/ui build
+      pnpm --filter @maxbox/ui build
     else
       mkdir -p apps/ui/dist
-      printf '<!doctype html><html><body>MegaBox UI</body></html>\n' > apps/ui/dist/index.html
+      printf '<!doctype html><html><body>MaxBox UI</body></html>\n' > apps/ui/dist/index.html
     fi
   fi
 }
@@ -54,24 +54,24 @@ run_cargo_win() {
 case "${MODE}" in
   check)
     ensure_frontend_dist
-    echo "==> Cross-checking MegaBox workspace for ${TARGET}..."
+    echo "==> Cross-checking MaxBox workspace for ${TARGET}..."
     run_cargo_win check --workspace --all-targets
     run_cargo_win clippy --workspace --all-targets -- -D warnings
     ;;
   build)
     ensure_frontend_dist
-    echo "==> Cross-compiling MegaBox debug .exe for ${TARGET}..."
+    echo "==> Cross-compiling MaxBox debug .exe for ${TARGET}..."
     run_cargo_win build --workspace
-    EXE_PATH="${CARGO_TARGET_DIR:-target}/${TARGET}/debug/megabox.exe"
+    EXE_PATH="${CARGO_TARGET_DIR:-target}/${TARGET}/debug/maxbox.exe"
     if [[ -f "${EXE_PATH}" ]]; then
       file "${EXE_PATH}" || ls -lh "${EXE_PATH}"
     fi
     ;;
   release)
     ensure_frontend_dist
-    echo "==> Cross-compiling MegaBox release .exe for ${TARGET}..."
+    echo "==> Cross-compiling MaxBox release .exe for ${TARGET}..."
     run_cargo_win build --workspace --release
-    EXE_PATH="${CARGO_TARGET_DIR:-target}/${TARGET}/release/megabox.exe"
+    EXE_PATH="${CARGO_TARGET_DIR:-target}/${TARGET}/release/maxbox.exe"
     if [[ -f "${EXE_PATH}" ]]; then
       file "${EXE_PATH}" || ls -lh "${EXE_PATH}"
     fi

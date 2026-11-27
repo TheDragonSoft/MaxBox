@@ -8,7 +8,7 @@
  * browser autoplay policy without a permission prompt.
  */
 
-const STORAGE_KEY = "megabox.sfx";
+const STORAGE_KEY = "maxbox.sfx";
 
 interface SfxSettings {
   enabled: boolean;

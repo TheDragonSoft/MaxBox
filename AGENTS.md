@@ -1,4 +1,4 @@
-# AGENTS.md — MegaBox Engineering Protocol
+# AGENTS.md — MaxBox Engineering Protocol
 
 _Canonical rulebook for humans and AI agents. Living truth lives in [`docs/`](./docs/README.md); immutable decisions live in [`docs/adr/`](./docs/adr/README.md)._
 
@@ -6,7 +6,7 @@ _Canonical rulebook for humans and AI agents. Living truth lives in [`docs/`](./
 
 ## 1. Project Overview
 
-**MegaBox** — Windows-first 10-foot console & arcade launcher fusing Steam Big Picture GamepadUI with LaunchBox Big Box
+**MaxBox** — Windows-first 10-foot console & arcade launcher fusing Steam Big Picture GamepadUI with LaunchBox Big Box
 
 ## 2. Read-First Map
 
@@ -24,6 +24,6 @@ _Canonical rulebook for humans and AI agents. Living truth lives in [`docs/`](./
 
 ## 4. Git Remotes, CI/CD & Auto-Finish
 
-- **Forgejo-first (`origin` = Forgejo, [ADR-0001](./docs/adr/0001-forgejo-first-git-and-ci.md)):** Always fetch, branch, push, and open PRs against **`origin`** (`git@forgejo:GordyTheKat/MegaBox.git`, auto-mirrored to GitHub `TheDragonSoft/MegaBox`). Never push directly to `github` unless asked.
+- **Forgejo-first (`origin` = Forgejo, [ADR-0001](./docs/adr/0001-forgejo-first-git-and-ci.md)):** Always fetch, branch, push, and open PRs against **`origin`** (`git@forgejo:GordyTheKat/MaxBox.git`, auto-mirrored to GitHub `TheDragonSoft/MaxBox`). Never push directly to `github` unless asked.
 - **CI split:** Fast Linux checks live in `.forgejo/workflows/` (`devbox-host`); multi-OS release builds, Pages, and heavy suites stay in `.github/workflows/`.
 - **Auto-finish:** Once approved work is complete and all verification gates pass, automatically run `agent-kit note ...`, commit with Conventional Commits, and push to **`origin` (Forgejo)** without waiting to be asked.

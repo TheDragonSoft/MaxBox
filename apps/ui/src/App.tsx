@@ -1,5 +1,5 @@
 import React from "react";
-import { useMegaBoxStore } from "./store/useMegaBoxStore";
+import { useMaxBoxStore } from "./store/useMaxBoxStore";
 import { api, isTauriRuntime } from "./ipc/client";
 import { startInput, stopInput } from "./input/gamepad";
 import { onInputAction, isTextEntryActive } from "./input/bus";
@@ -34,21 +34,21 @@ function isOverlayOpen(value: unknown): boolean {
   return Boolean(value) && value !== null;
 }
 
-function closeAllOverlays(store: ReturnType<typeof useMegaBoxStore.getState>) {
+function closeAllOverlays(store: ReturnType<typeof useMaxBoxStore.getState>) {
   for (const key of OVERLAY_STACK) {
     if (isOverlayOpen(store.overlays[key])) store.closeOverlay(key);
   }
 }
 
 export default function App() {
-  const booted = useMegaBoxStore((s) => s.booted);
-  const bootError = useMegaBoxStore((s) => s.bootError);
-  const route = useMegaBoxStore((s) => s.route);
-  const overlays = useMegaBoxStore((s) => s.overlays);
-  const toast = useMegaBoxStore((s) => s.toast);
-  const sessionMessage = useMegaBoxStore((s) => s.sessionMessage);
-  const bootApp = useMegaBoxStore((s) => s.bootApp);
-  const openOverlay = useMegaBoxStore((s) => s.openOverlay);
+  const booted = useMaxBoxStore((s) => s.booted);
+  const bootError = useMaxBoxStore((s) => s.bootError);
+  const route = useMaxBoxStore((s) => s.route);
+  const overlays = useMaxBoxStore((s) => s.overlays);
+  const toast = useMaxBoxStore((s) => s.toast);
+  const sessionMessage = useMaxBoxStore((s) => s.sessionMessage);
+  const bootApp = useMaxBoxStore((s) => s.bootApp);
+  const openOverlay = useMaxBoxStore((s) => s.openOverlay);
 
   const topOverlay = React.useMemo(() => {
     for (const key of OVERLAY_STACK) {
@@ -93,7 +93,7 @@ export default function App() {
   // Central 10-foot action router: overlays first, then view navigation.
   React.useEffect(() => {
     return onInputAction((action) => {
-      const store = useMegaBoxStore.getState();
+      const store = useMaxBoxStore.getState();
 
       switch (action) {
         case "up":
@@ -201,13 +201,13 @@ export default function App() {
             </svg>
           </span>
           <span className="text-[34px] font-black tracking-wide text-bp-text">
-            MEGA<span className="text-bp-green">BOX</span>
+            MAX<span className="text-bp-green">BOX</span>
           </span>
         </div>
         <div className="h-1.5 w-56 overflow-hidden rounded-full bg-bp-line">
           <div className="bp-boot-bar h-full w-1/3 rounded-full bg-bp-green" />
         </div>
-        <div className="text-[15px] font-semibold text-bp-dim">Starting MegaBox…</div>
+        <div className="text-[15px] font-semibold text-bp-dim">Starting MaxBox…</div>
       </div>
     );
   }
@@ -215,7 +215,7 @@ export default function App() {
   if (bootError) {
     return (
       <div className="bp-vignette flex h-full flex-col items-center justify-center gap-4">
-        <div className="text-[20px] font-bold text-bp-red">MegaBox failed to start</div>
+        <div className="text-[20px] font-bold text-bp-red">MaxBox failed to start</div>
         <div className="max-w-[560px] text-center text-[15px] text-bp-dim">{bootError}</div>
       </div>
     );
@@ -238,18 +238,18 @@ export default function App() {
     <div className="flex h-full flex-col">
       <TopStatusBar
         onOpenSearch={() => {
-          closeAllOverlays(useMegaBoxStore.getState());
+          closeAllOverlays(useMaxBoxStore.getState());
           openOverlay("search");
         }}
         onOpenQuickAccess={() => {
-          closeAllOverlays(useMegaBoxStore.getState());
+          closeAllOverlays(useMaxBoxStore.getState());
           openOverlay("quickAccess");
         }}
         onOpenProfile={() => {
-          closeAllOverlays(useMegaBoxStore.getState());
+          closeAllOverlays(useMaxBoxStore.getState());
           openOverlay("profile");
         }}
-        userName="MegaBox"
+        userName="MaxBox"
         clock=""
       />
       <main key={`${route.view}:${route.gameId ?? ""}`} className="bp-view-swap relative min-h-0 flex-1">
@@ -275,7 +275,7 @@ export default function App() {
       {route.view !== "onboarding" ? (
         <BottomBar
           onMenu={() => {
-            closeAllOverlays(useMegaBoxStore.getState());
+            closeAllOverlays(useMaxBoxStore.getState());
             openOverlay("mainMenu");
           }}
         />

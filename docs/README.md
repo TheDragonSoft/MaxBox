@@ -1,4 +1,4 @@
-# MegaBox Documentation System
+# MaxBox Documentation System
 
 This repository uses the **Homelab DevKit 4-tier documentation system**, enforced automatically by `agent-kit gate`.
 

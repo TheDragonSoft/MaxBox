@@ -5,16 +5,16 @@
  */
 import React from "react";
 import type { GameCard_Serialize } from "../bindings";
-import { useMegaBoxStore } from "../store/useMegaBoxStore";
+import { useMaxBoxStore } from "../store/useMaxBoxStore";
 import { GameArt, PillTabs, SectionHeading, cx, formatPlaytime, relativeTime } from "../components/kit";
 import { Icon } from "../components/icons";
 import { focusFirstIn } from "../input/focus";
 
 export default function HomeView() {
-  const recentCards = useMegaBoxStore((s) => s.recentCards);
-  const homeTab = useMegaBoxStore((s) => s.homeTab);
-  const setHomeTab = useMegaBoxStore((s) => s.setHomeTab);
-  const navigate = useMegaBoxStore((s) => s.navigate);
+  const recentCards = useMaxBoxStore((s) => s.recentCards);
+  const homeTab = useMaxBoxStore((s) => s.homeTab);
+  const setHomeTab = useMaxBoxStore((s) => s.setHomeTab);
+  const navigate = useMaxBoxStore((s) => s.navigate);
   const [spotlight, setSpotlight] = React.useState(0);
 
   React.useEffect(() => {
@@ -179,9 +179,9 @@ function FriendsPanel() {
     <div>
       <SectionHeading>Friends</SectionHeading>
       <div className="mt-4 rounded-lg bg-bp-panel px-8 py-12 text-center">
-        <div className="text-[18px] font-semibold text-bp-text">Friends & Chat is not part of MegaBox yet.</div>
+        <div className="text-[18px] font-semibold text-bp-text">Friends & Chat is not part of MaxBox yet.</div>
         <p className="mt-2 text-[14px] text-bp-faint">
-          Everything in MegaBox runs locally — multiplayer presence will arrive with a later release.
+          Everything in MaxBox runs locally — multiplayer presence will arrive with a later release.
         </p>
       </div>
     </div>

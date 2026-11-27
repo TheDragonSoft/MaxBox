@@ -1,9 +1,9 @@
 /**
  * Left slide-over main menu: primary navigation + honest placeholders for
- * features MegaBox does not ship yet.
+ * features MaxBox does not ship yet.
  */
 import React from "react";
-import { useMegaBoxStore } from "../store/useMegaBoxStore";
+import { useMaxBoxStore } from "../store/useMaxBoxStore";
 import { cx } from "./kit";
 import { Icon, type IconName } from "./icons";
 import { focusFirstIn } from "../input/focus";
@@ -19,12 +19,12 @@ interface MenuEntry {
 }
 
 export default function MainMenu() {
-  const open = useMegaBoxStore((s) => s.overlays.mainMenu);
-  const kioskLocked = useMegaBoxStore((s) => s.kiosk.locked);
-  const navigate = useMegaBoxStore((s) => s.navigate);
-  const openOverlay = useMegaBoxStore((s) => s.openOverlay);
-  const closeOverlay = useMegaBoxStore((s) => s.closeOverlay);
-  const showToast = useMegaBoxStore((s) => s.showToast);
+  const open = useMaxBoxStore((s) => s.overlays.mainMenu);
+  const kioskLocked = useMaxBoxStore((s) => s.kiosk.locked);
+  const navigate = useMaxBoxStore((s) => s.navigate);
+  const openOverlay = useMaxBoxStore((s) => s.openOverlay);
+  const closeOverlay = useMaxBoxStore((s) => s.closeOverlay);
+  const showToast = useMaxBoxStore((s) => s.showToast);
 
   const go = (view: "home" | "library" | "settings") => {
     closeOverlay("mainMenu");
@@ -36,9 +36,9 @@ export default function MainMenu() {
   const entries: MenuEntry[] = [
     { key: "home", label: "Home", icon: "home", testId: "menu-open-home", onClick: () => go("home") },
     { key: "library", label: "Library", icon: "library", testId: "menu-open-library", onClick: () => go("library") },
-    { key: "store", label: "Store", icon: "store", testId: "menu-open-store", disabled: true, disabledNote: "The store is not part of MegaBox.", onClick: disabled("The store is not part of MegaBox.") },
-    { key: "friends", label: "Friends & Chat", icon: "users", testId: "menu-open-friends", disabled: true, disabledNote: "Friends & Chat is not part of MegaBox yet.", onClick: disabled("Friends & Chat is not part of MegaBox yet.") },
-    { key: "media", label: "Media", icon: "image", testId: "menu-open-media", disabled: true, disabledNote: "Media sharing is not part of MegaBox yet.", onClick: disabled("Media sharing is not part of MegaBox yet.") },
+    { key: "store", label: "Store", icon: "store", testId: "menu-open-store", disabled: true, disabledNote: "The store is not part of MaxBox.", onClick: disabled("The store is not part of MaxBox.") },
+    { key: "friends", label: "Friends & Chat", icon: "users", testId: "menu-open-friends", disabled: true, disabledNote: "Friends & Chat is not part of MaxBox yet.", onClick: disabled("Friends & Chat is not part of MaxBox yet.") },
+    { key: "media", label: "Media", icon: "image", testId: "menu-open-media", disabled: true, disabledNote: "Media sharing is not part of MaxBox yet.", onClick: disabled("Media sharing is not part of MaxBox yet.") },
     { key: "downloads", label: "Downloads", icon: "download", testId: "menu-open-downloads", disabled: true, disabledNote: "Downloads live in Settings → System → Rescan Library.", onClick: disabled("Downloads live in Settings → System → Rescan Library.") },
     { key: "settings", label: "Settings", icon: "settings", testId: "menu-open-settings", onClick: () => go("settings") },
   ];

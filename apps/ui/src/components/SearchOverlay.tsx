@@ -4,17 +4,17 @@
 import React from "react";
 import { api } from "../ipc/client";
 import type { GameCard_Serialize } from "../bindings";
-import { useMegaBoxStore } from "../store/useMegaBoxStore";
+import { useMaxBoxStore } from "../store/useMaxBoxStore";
 import { GameArt, IconButton, cx } from "./kit";
 import { Icon } from "./icons";
 import { focusFirstIn } from "../input/focus";
 
 export default function SearchOverlay() {
-  const open = useMegaBoxStore((s) => s.overlays.search);
-  const query = useMegaBoxStore((s) => s.searchQuery);
-  const setSearchQuery = useMegaBoxStore((s) => s.setSearchQuery);
-  const closeOverlay = useMegaBoxStore((s) => s.closeOverlay);
-  const navigate = useMegaBoxStore((s) => s.navigate);
+  const open = useMaxBoxStore((s) => s.overlays.search);
+  const query = useMaxBoxStore((s) => s.searchQuery);
+  const setSearchQuery = useMaxBoxStore((s) => s.setSearchQuery);
+  const closeOverlay = useMaxBoxStore((s) => s.closeOverlay);
+  const navigate = useMaxBoxStore((s) => s.navigate);
 
   const [results, setResults] = React.useState<GameCard_Serialize[]>([]);
   const [searching, setSearching] = React.useState(false);

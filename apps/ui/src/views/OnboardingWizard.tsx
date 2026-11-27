@@ -4,16 +4,16 @@
 import React from "react";
 import { api } from "../ipc/client";
 import type { DetectedStorefronts } from "../bindings";
-import { useMegaBoxStore } from "../store/useMegaBoxStore";
+import { useMaxBoxStore } from "../store/useMaxBoxStore";
 import { BpButton, BpSelect } from "../components/kit";
 import { Icon } from "../components/icons";
 import { focusFirstIn } from "../input/focus";
 
 export default function OnboardingWizard() {
-  const boot = useMegaBoxStore((s) => s.boot);
-  const refreshConfig = useMegaBoxStore((s) => s.refreshConfig);
-  const navigate = useMegaBoxStore((s) => s.navigate);
-  const showToast = useMegaBoxStore((s) => s.showToast);
+  const boot = useMaxBoxStore((s) => s.boot);
+  const refreshConfig = useMaxBoxStore((s) => s.refreshConfig);
+  const navigate = useMaxBoxStore((s) => s.navigate);
+  const showToast = useMaxBoxStore((s) => s.showToast);
 
   const [step, setStep] = React.useState(0);
   const [theme, setTheme] = React.useState("steam-dark");
@@ -22,7 +22,7 @@ export default function OnboardingWizard() {
   const [scanSummary, setScanSummary] = React.useState<string | null>(null);
   const [busy, setBusy] = React.useState(false);
 
-  const themes = boot?.themes?.length ? boot.themes : [{ id: "steam-dark", name: "MegaBox Dark" }];
+  const themes = boot?.themes?.length ? boot.themes : [{ id: "steam-dark", name: "MaxBox Dark" }];
 
   React.useEffect(() => {
     const raf = requestAnimationFrame(() => focusFirstIn());
@@ -60,7 +60,7 @@ export default function OnboardingWizard() {
 
         {step === 0 ? (
           <section className="text-center">
-            <h1 className="text-[40px] font-black text-bp-text">Welcome to MegaBox</h1>
+            <h1 className="text-[40px] font-black text-bp-text">Welcome to MaxBox</h1>
             <p className="mx-auto mt-3 max-w-[560px] text-[16px] text-bp-dim">
               Your entire game library, on the big screen — Steam, Epic, GOG, Xbox and emulated consoles in one
               controller-first interface.
@@ -86,7 +86,7 @@ export default function OnboardingWizard() {
           <section className="text-center">
             <h1 className="text-[32px] font-black text-bp-text">Media Library</h1>
             <p className="mx-auto mt-3 max-w-[560px] text-[16px] text-bp-dim">
-              Choose where MegaBox stores artwork, videos and scraped media.
+              Choose where MaxBox stores artwork, videos and scraped media.
             </p>
             <div className="mx-auto mt-8 max-w-[640px] rounded-lg bg-bp-panel px-8 py-6 text-left">
               <div className="text-[14px] font-bold bp-caps text-bp-faint">Media root</div>
@@ -126,7 +126,7 @@ export default function OnboardingWizard() {
           <section className="text-center">
             <h1 className="text-[32px] font-black text-bp-text">Find Your Games</h1>
             <p className="mx-auto mt-3 max-w-[560px] text-[16px] text-bp-dim">
-              MegaBox detects installed storefronts and ROM folders with zero logins.
+              MaxBox detects installed storefronts and ROM folders with zero logins.
             </p>
             <div className="mx-auto mt-8 max-w-[640px] rounded-lg bg-bp-panel px-8 py-6 text-left">
               <BpButton

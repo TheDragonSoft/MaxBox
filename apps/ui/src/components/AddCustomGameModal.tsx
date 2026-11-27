@@ -5,7 +5,7 @@
 import React from "react";
 import { api } from "../ipc/client";
 import type { EmulatorProfile_Serialize } from "../bindings";
-import { useMegaBoxStore } from "../store/useMegaBoxStore";
+import { useMaxBoxStore } from "../store/useMaxBoxStore";
 import { BpButton, BpSelect, Modal, SettingsRow } from "./kit";
 import { Icon } from "./icons";
 
@@ -20,12 +20,12 @@ function basenameSansExtension(path: string): string {
 }
 
 export default function AddCustomGameModal() {
-  const open = useMegaBoxStore((s) => s.overlays.addGame);
-  const boot = useMegaBoxStore((s) => s.boot);
-  const closeOverlay = useMegaBoxStore((s) => s.closeOverlay);
-  const navigate = useMegaBoxStore((s) => s.navigate);
-  const showToast = useMegaBoxStore((s) => s.showToast);
-  const refreshRecentCards = useMegaBoxStore((s) => s.refreshRecentCards);
+  const open = useMaxBoxStore((s) => s.overlays.addGame);
+  const boot = useMaxBoxStore((s) => s.boot);
+  const closeOverlay = useMaxBoxStore((s) => s.closeOverlay);
+  const navigate = useMaxBoxStore((s) => s.navigate);
+  const showToast = useMaxBoxStore((s) => s.showToast);
+  const refreshRecentCards = useMaxBoxStore((s) => s.refreshRecentCards);
 
   const [title, setTitle] = React.useState("");
   const [platformId, setPlatformId] = React.useState("");

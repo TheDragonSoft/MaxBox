@@ -17,7 +17,7 @@ jobs:
     runs-on: devbox-host
     timeout-minutes: 30
     env:
-      CARGO_TARGET_DIR: /home/dev/.cache/megabox-ci-target
+      CARGO_TARGET_DIR: /home/dev/.cache/maxbox-ci-target
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,8 +43,8 @@ jobs:
           cargo fmt --all --check
           cargo clippy --workspace --all-targets -- -D warnings
           cargo test --workspace
-      - name: Windows x86_64 MSVC cross-check & Tauri megabox.exe build
+      - name: Windows x86_64 MSVC cross-check & Tauri maxbox.exe build
         run: |
           ./tooling/check-windows.sh check
           ./tooling/check-windows.sh build
-          test -s "${CARGO_TARGET_DIR}/x86_64-pc-windows-msvc/debug/megabox.exe"
+          test -s "${CARGO_TARGET_DIR}/x86_64-pc-windows-msvc/debug/maxbox.exe"

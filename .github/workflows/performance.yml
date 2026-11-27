@@ -18,10 +18,10 @@ jobs:
       - name: Build & sample head revision
         run: |
           mkdir -p performance/results
-          cargo run --release -p megabox-core --bin megabox-perf-sampler -- --revision "${{ github.sha }}" > performance/results/head.json
+          cargo run --release -p maxbox-core --bin maxbox-perf-sampler -- --revision "${{ github.sha }}" > performance/results/head.json
       - name: Upload performance sample
         uses: actions/upload-artifact@v4
         with:
-          name: megabox-perf-results
+          name: maxbox-perf-results
           path: performance/results/head.json
           retention-days: 14

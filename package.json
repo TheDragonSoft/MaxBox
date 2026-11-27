@@ -1,19 +1,19 @@
 {
-  "name": "megabox",
+  "name": "maxbox",
   "version": "0.4.0",
   "private": true,
   "description": "Windows-first 10-foot console & arcade launcher fusing Steam Big Picture GamepadUI with LaunchBox Big Box",
   "packageManager": "pnpm@12.21.0",
   "scripts": {
-    "dev:ui": "pnpm --filter @megabox/ui dev",
-    "build:ui": "pnpm --filter @megabox/ui build",
-    "check:ui": "pnpm --filter @megabox/ui typecheck && pnpm --filter @megabox/ui test:unit",
-    "test:e2e": "pnpm --filter @megabox/ui test:e2e",
+    "dev:ui": "pnpm --filter @maxbox/ui dev",
+    "build:ui": "pnpm --filter @maxbox/ui build",
+    "check:ui": "pnpm --filter @maxbox/ui typecheck && pnpm --filter @maxbox/ui test:unit",
+    "test:e2e": "pnpm --filter @maxbox/ui test:e2e",
     "check:host": "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace",
     "check:win": "bash ./tooling/check-windows.sh check",
     "build:win": "pnpm run build:ui && bash ./tooling/check-windows.sh build",
     "build:win:release": "pnpm run build:ui && bash ./tooling/check-windows.sh release",
     "check:all": "pnpm run check:host && pnpm run check:ui && pnpm run test:e2e && pnpm run check:win",
-    "perf:sample": "cargo run --release -p megabox-core --bin megabox-perf-sampler"
+    "perf:sample": "cargo run --release -p maxbox-core --bin maxbox-perf-sampler"
   }
 }

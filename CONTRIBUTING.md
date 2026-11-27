@@ -1,4 +1,4 @@
-# Contributing to MegaBox
+# Contributing to MaxBox
 
 Human contributors and AI agents share the protocol in **[`AGENTS.md`](./AGENTS.md)** and **[`docs/README.md`](./docs/README.md)**.
 

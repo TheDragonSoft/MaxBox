@@ -1,11 +1,11 @@
 {
-  "name": "MegaBox",
+  "name": "MaxBox",
   "versionFile": "version.json",
   "versionSinks": [
     { "path": "Cargo.toml", "type": "toml" },
     { "path": "package.json", "type": "json" },
     { "path": "apps/ui/package.json", "type": "json" },
-    { "path": "crates/megabox-win/tauri.conf.json", "type": "json" }
+    { "path": "crates/maxbox-win/tauri.conf.json", "type": "json" }
   ],
   "surfaces": {
     "crates": "core",
@@ -25,10 +25,10 @@
       "./tooling/check-windows.sh check"
     ],
     "web": [
-      "pnpm --filter @megabox/ui typecheck",
-      "pnpm --filter @megabox/ui test:unit",
-      "pnpm --filter @megabox/ui build",
-      "pnpm --filter @megabox/ui test:e2e"
+      "pnpm --filter @maxbox/ui typecheck",
+      "pnpm --filter @maxbox/ui test:unit",
+      "pnpm --filter @maxbox/ui build",
+      "pnpm --filter @maxbox/ui test:e2e"
     ]
   },
   "forgejo": {

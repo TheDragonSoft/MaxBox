@@ -7,7 +7,7 @@ import App from "./App";
  * Smoke test: boots the app against the zero-PII mock backend and verifies
  * the Home hero spotlight renders with real mock artwork.
  */
-describe("MegaBox Big Picture shell", () => {
+describe("MaxBox Big Picture shell", () => {
   it("boots to the Home hub with the spotlight on the most recent game", async () => {
     render(
       React.createElement(App),

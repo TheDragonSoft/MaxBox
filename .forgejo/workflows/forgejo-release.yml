@@ -1,7 +1,7 @@
 name: Forgejo Windows Portable Release
 
 # Triggered on annotated release tags (`v*`) or manual dispatch on Forgejo (`devbox-host`).
-# Cross-compiles release Windows GUI `megabox.exe`, packages Portable ZIP + SHA256SUMS.txt,
+# Cross-compiles release Windows GUI `maxbox.exe`, packages Portable ZIP + SHA256SUMS.txt,
 # and publishes them directly to Forgejo's Releases page.
 # Full NSIS `.exe` installer builds continue to run on GitHub Actions `windows-latest`.
 
@@ -21,7 +21,7 @@ jobs:
     runs-on: devbox-host
     timeout-minutes: 30
     env:
-      CARGO_TARGET_DIR: /home/dev/.cache/megabox-ci-target
+      CARGO_TARGET_DIR: /home/dev/.cache/maxbox-ci-target
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,7 +39,7 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm run build:ui
-      - name: Cross-compile optimized Windows GUI release megabox.exe
+      - name: Cross-compile optimized Windows GUI release maxbox.exe
         run: |
           export PATH="/usr/lib/llvm-18/bin:$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
           ./tooling/check-windows.sh release
@@ -50,5 +50,5 @@ jobs:
         run: |
           python3 ./tooling/publish-forgejo-release.py \
             --tag "${{ steps.meta.outputs.tag }}" \
-            --exe "${CARGO_TARGET_DIR}/x86_64-pc-windows-msvc/release/megabox.exe" \
+            --exe "${CARGO_TARGET_DIR}/x86_64-pc-windows-msvc/release/maxbox.exe" \
             --changelog CHANGELOG.md

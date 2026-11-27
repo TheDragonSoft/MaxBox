@@ -129,7 +129,7 @@ export type AppConfig_Serialize = {
 	box_3d_enabled: boolean,
 };
 
-/**  Resolved application filesystem roots (honoring `portable.txt` next to `megabox.exe`). */
+/**  Resolved application filesystem roots (honoring `portable.txt` next to `maxbox.exe`). */
 export type AppPaths = {
 	data_dir: string,
 	db_path: string,
@@ -486,7 +486,7 @@ export type MediaAsset = {
 };
 
 /**
- *  Media asset slots supported by MegaBox's predictable Media Root layout.
+ *  Media asset slots supported by MaxBox's predictable Media Root layout.
  *  `Music` is preserved in the v1 schema so v1.1 background music lands without migrations.
  */
 export type MediaAssetKind = "clear_logo" | "box_front" | "header" | "box_back" | "box_spine" | "hero" | "video_snap" | "music";

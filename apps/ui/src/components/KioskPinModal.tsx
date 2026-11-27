@@ -5,7 +5,7 @@
  */
 import React from "react";
 import { api } from "../ipc/client";
-import { useMegaBoxStore } from "../store/useMegaBoxStore";
+import { useMaxBoxStore } from "../store/useMaxBoxStore";
 import { BpButton, Modal } from "./kit";
 import { Icon } from "./icons";
 
@@ -27,12 +27,12 @@ function padKeyLabel(symbol: PadSymbol): React.ReactNode {
 }
 
 export default function KioskPinModal() {
-  const kioskPin = useMegaBoxStore((s) => s.overlays.kioskPin);
-  const closeOverlay = useMegaBoxStore((s) => s.closeOverlay);
-  const openOverlay = useMegaBoxStore((s) => s.openOverlay);
-  const applyKioskStatus = useMegaBoxStore((s) => s.applyKioskStatus);
-  const showToast = useMegaBoxStore((s) => s.showToast);
-  const navigate = useMegaBoxStore((s) => s.navigate);
+  const kioskPin = useMaxBoxStore((s) => s.overlays.kioskPin);
+  const closeOverlay = useMaxBoxStore((s) => s.closeOverlay);
+  const openOverlay = useMaxBoxStore((s) => s.openOverlay);
+  const applyKioskStatus = useMaxBoxStore((s) => s.applyKioskStatus);
+  const showToast = useMaxBoxStore((s) => s.showToast);
+  const navigate = useMaxBoxStore((s) => s.navigate);
 
   const [buffer, setBuffer] = React.useState("");
   const [busy, setBusy] = React.useState(false);

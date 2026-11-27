@@ -1,7 +1,7 @@
 # Native Windows 10/11 developer check & build script (PowerShell 5.1+ compatible; no &&)
 $ErrorActionPreference = "Stop"
 
-Write-Host "==> Checking MegaBox Windows developer prerequisites..." -ForegroundColor Cyan
+Write-Host "==> Checking MaxBox Windows developer prerequisites..." -ForegroundColor Cyan
 
 foreach ($cmd in @("rustc", "cargo", "node", "pnpm")) {
     if (-not (Get-Command $cmd -ErrorAction SilentlyContinue)) {

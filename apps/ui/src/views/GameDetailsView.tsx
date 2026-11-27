@@ -5,7 +5,7 @@
 import React from "react";
 import { api } from "../ipc/client";
 import type { GameDetails_Serialize } from "../bindings";
-import { useMegaBoxStore } from "../store/useMegaBoxStore";
+import { useMaxBoxStore } from "../store/useMaxBoxStore";
 import {
   BpButton,
   BpToggle,
@@ -24,10 +24,10 @@ import { GamePropertiesModal } from "./GamePropertiesModal";
 type DetailsTab = "activity" | "your-stuff" | "community" | "game-info";
 
 export default function GameDetailsView() {
-  const gameId = useMegaBoxStore((s) => s.route.gameId);
-  const navigate = useMegaBoxStore((s) => s.navigate);
-  const showToast = useMegaBoxStore((s) => s.showToast);
-  const refreshRecentCards = useMegaBoxStore((s) => s.refreshRecentCards);
+  const gameId = useMaxBoxStore((s) => s.route.gameId);
+  const navigate = useMaxBoxStore((s) => s.navigate);
+  const showToast = useMaxBoxStore((s) => s.showToast);
+  const refreshRecentCards = useMaxBoxStore((s) => s.refreshRecentCards);
 
   const [details, setDetails] = React.useState<GameDetails_Serialize | null>(null);
   const [tab, setTab] = React.useState<DetailsTab>("activity");
@@ -211,7 +211,7 @@ export default function GameDetailsView() {
           ) : null}
           {tab === "community" ? (
             <div className="rounded-lg bg-bp-panel px-8 py-12 text-center">
-              <div className="text-[18px] font-semibold text-bp-text">Community features are not part of MegaBox yet.</div>
+              <div className="text-[18px] font-semibold text-bp-text">Community features are not part of MaxBox yet.</div>
               <p className="mt-2 text-[14px] text-bp-faint">Screenshots, guides and discussions will arrive with a later release.</p>
             </div>
           ) : null}
@@ -257,7 +257,7 @@ function ActivityFeed({ details }: { details: GameDetails_Serialize }) {
                 <div className="mt-1 text-[14px] text-bp-dim">Total playtime: {formatPlaytime(game.playtime_secs)}</div>
               ) : (
                 <div className="mt-1 text-[14px] text-bp-dim">
-                  Scanned into MegaBox on {event.when ? new Date(event.when * 1000).toLocaleDateString() : "an unknown date"}.
+                  Scanned into MaxBox on {event.when ? new Date(event.when * 1000).toLocaleDateString() : "an unknown date"}.
                 </div>
               )}
             </div>

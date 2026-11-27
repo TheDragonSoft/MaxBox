@@ -5,7 +5,7 @@
 import React from "react";
 import { api } from "../ipc/client";
 import type { PowerAction, VolumeState } from "../bindings";
-import { useMegaBoxStore } from "../store/useMegaBoxStore";
+import { useMaxBoxStore } from "../store/useMaxBoxStore";
 import { BpButton, BpToggle, cx } from "./kit";
 import { getSfxSettings, setSfxEnabled, setSfxVolume } from "../audio/sfx";
 import { Icon, type IconName } from "./icons";
@@ -15,17 +15,17 @@ const POWER_ACTIONS: Array<{ action: PowerAction; label: string; testId: string;
   { action: "sleep", label: "Sleep", testId: "power-btn-sleep", icon: "power" },
   { action: "restart", label: "Restart", testId: "power-btn-restart", icon: "refresh" },
   { action: "shutdown", label: "Shut Down", testId: "power-btn-shutdown", icon: "power" },
-  { action: "exit_app", label: "Exit MegaBox", testId: "power-btn-exit", icon: "close" },
+  { action: "exit_app", label: "Exit MaxBox", testId: "power-btn-exit", icon: "close" },
 ];
 
 export default function QuickAccess() {
-  const open = useMegaBoxStore((s) => s.overlays.quickAccess);
-  const kiosk = useMegaBoxStore((s) => s.kiosk);
-  const sessionMessage = useMegaBoxStore((s) => s.sessionMessage);
-  const applyKioskStatus = useMegaBoxStore((s) => s.applyKioskStatus);
-  const showToast = useMegaBoxStore((s) => s.showToast);
-  const closeOverlay = useMegaBoxStore((s) => s.closeOverlay);
-  const navigate = useMegaBoxStore((s) => s.navigate);
+  const open = useMaxBoxStore((s) => s.overlays.quickAccess);
+  const kiosk = useMaxBoxStore((s) => s.kiosk);
+  const sessionMessage = useMaxBoxStore((s) => s.sessionMessage);
+  const applyKioskStatus = useMaxBoxStore((s) => s.applyKioskStatus);
+  const showToast = useMaxBoxStore((s) => s.showToast);
+  const closeOverlay = useMaxBoxStore((s) => s.closeOverlay);
+  const navigate = useMaxBoxStore((s) => s.navigate);
 
   const [volume, setVolume] = React.useState<VolumeState | null>(null);
   const [confirmAction, setConfirmAction] = React.useState<PowerAction | null>(null);
@@ -63,13 +63,13 @@ export default function QuickAccess() {
 
   const setKioskPin = () => {
     // Sanctioned escape hatch: kioskPin carries a payload, not a boolean.
-    useMegaBoxStore.setState((s) => ({
+    useMaxBoxStore.setState((s) => ({
       overlays: { ...s.overlays, quickAccess: false, kioskPin: { purpose: "set" } },
     }));
   };
 
   const unlockKiosk = () => {
-    useMegaBoxStore.setState((s) => ({
+    useMaxBoxStore.setState((s) => ({
       overlays: { ...s.overlays, quickAccess: false, kioskPin: { purpose: "unlock" } },
     }));
   };
@@ -102,7 +102,7 @@ export default function QuickAccess() {
       >
         {confirmAction ? (
           <div data-testid="power-confirm-box" className="rounded-lg bg-bp-panel p-6 text-center">
-            <div className="text-[18px] font-bold text-bp-text">{labelFor(confirmAction)} MegaBox?</div>
+            <div className="text-[18px] font-bold text-bp-text">{labelFor(confirmAction)} MaxBox?</div>
             <div className="mt-1 text-[14px] text-bp-faint">
               {confirmAction === "exit_app"
                 ? "The console UI will close."

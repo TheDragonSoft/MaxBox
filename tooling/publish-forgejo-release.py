@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Packages release megabox.exe into Portable ZIP + SHA256SUMS.txt and publishes
+"""Packages release maxbox.exe into Portable ZIP + SHA256SUMS.txt and publishes
 an idempotent Forgejo Release via Forgejo's REST API (/api/v1/repos/.../releases)."""
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ def extract_changelog_notes(changelog_path: Path, tag: str) -> str:
             body = match.group(1).strip()
             if body:
                 return body
-    return f"MegaBox release `{tag}` (Windows x64 Portable build cross-compiled on `devbox-host`)."
+    return f"MaxBox release `{tag}` (Windows x64 Portable build cross-compiled on `devbox-host`)."
 
 
 def sha256_file(path: Path) -> str:
@@ -86,7 +86,7 @@ def api_request(
 
 
 def encode_multipart_file(field_name: str, filename: str, file_bytes: bytes) -> tuple[bytes, str]:
-    boundary = f"----MegaBoxForgejoBoundary{uuid.uuid4().hex}"
+    boundary = f"----MaxBoxForgejoBoundary{uuid.uuid4().hex}"
     head = (
         f"--{boundary}\r\n"
         f'Content-Disposition: form-data; name="{field_name}"; filename="{filename}"\r\n'
@@ -100,12 +100,12 @@ def stage_assets(exe_path: Path, stage_dir: Path, tag: str) -> list[Path]:
     if not exe_path.is_file():
         raise SystemExit(f"Release binary not found: {exe_path}")
 
-    zip_path = stage_dir / f"megabox-{tag}-portable-win64.zip"
+    zip_path = stage_dir / f"maxbox-{tag}-portable-win64.zip"
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
-        zf.write(exe_path, arcname="megabox.exe")
+        zf.write(exe_path, arcname="maxbox.exe")
         zf.writestr("portable.txt", "Portable mode enabled\n")
 
-    standalone_exe = stage_dir / f"megabox-{tag}-win64.exe"
+    standalone_exe = stage_dir / f"maxbox-{tag}-win64.exe"
     standalone_exe.write_bytes(exe_path.read_bytes())
 
     assets = [zip_path, standalone_exe]
@@ -117,13 +117,13 @@ def stage_assets(exe_path: Path, stage_dir: Path, tag: str) -> list[Path]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Publish MegaBox release assets to Forgejo Releases.")
+    parser = argparse.ArgumentParser(description="Publish MaxBox release assets to Forgejo Releases.")
     parser.add_argument("--tag", required=True, help="Git tag to publish (e.g. v0.2.1)")
-    parser.add_argument("--exe", required=True, help="Path to release megabox.exe")
+    parser.add_argument("--exe", required=True, help="Path to release maxbox.exe")
     parser.add_argument("--changelog", default="CHANGELOG.md", help="Path to CHANGELOG.md")
     parser.add_argument(
         "--repo",
-        default=os.environ.get("GITHUB_REPOSITORY", "GordyTheKat/MegaBox"),
+        default=os.environ.get("GITHUB_REPOSITORY", "GordyTheKat/MaxBox"),
         help="Owner/repo slug on Forgejo",
     )
     parser.add_argument(
@@ -152,7 +152,7 @@ def main() -> None:
             "PATCH",
             patch_url,
             token,
-            json_body={"name": f"MegaBox {tag}", "body": notes, "draft": False, "prerelease": False},
+            json_body={"name": f"MaxBox {tag}", "body": notes, "draft": False, "prerelease": False},
         )
         if p_status not in (200, 201):
             raise SystemExit(f"Failed updating Forgejo release {rel_id}: HTTP {p_status}: {p_body.decode('utf-8', 'replace')}")
@@ -166,7 +166,7 @@ def main() -> None:
             token,
             json_body={
                 "tag_name": tag,
-                "name": f"MegaBox {tag}",
+                "name": f"MaxBox {tag}",
                 "body": notes,
                 "draft": False,
                 "prerelease": False,
@@ -183,7 +183,7 @@ def main() -> None:
     existing_assets = {a["name"]: a["id"] for a in (release.get("assets") or [])}
 
     # 2. Stage & upload release assets idempotently
-    with tempfile.TemporaryDirectory(prefix="megabox-forgejo-rel-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="maxbox-forgejo-rel-") as tmp:
         assets = stage_assets(Path(args.exe), Path(tmp), tag)
         for asset_path in assets:
             if asset_path.name in existing_assets:

@@ -1,6 +1,6 @@
 name: Windows Native CI & Release
 
-# Runs on the GitHub push mirror (`TheDragonSoft/MegaBox`) using native `windows-latest` MSVC runners.
+# Runs on the GitHub push mirror (`TheDragonSoft/MaxBox`) using native `windows-latest` MSVC runners.
 # Produces both an NSIS Windows installer (.exe) and a Portable ZIP (with portable.txt) + SHA256SUMS.txt.
 
 on:
@@ -39,19 +39,19 @@ jobs:
           cargo fmt --all --check
           cargo clippy --workspace --all-targets -- -D warnings
           cargo test --workspace
-      - name: Build Tauri v2 NSIS Installer & Release megabox.exe
-        working-directory: crates/megabox-win
+      - name: Build Tauri v2 NSIS Installer & Release maxbox.exe
+        working-directory: crates/maxbox-win
         run: npx --yes @tauri-apps/cli@2 build --bundles nsis --target x86_64-pc-windows-msvc
       - name: Package Portable ZIP & SHA-256 Checksums
         shell: pwsh
         run: |
           $outDir = "release-artifacts"
           New-Item -ItemType Directory -Force -Path $outDir | Out-Null
-          $portableStage = Join-Path $outDir "megabox-portable"
+          $portableStage = Join-Path $outDir "maxbox-portable"
           New-Item -ItemType Directory -Force -Path $portableStage | Out-Null
-          Copy-Item "target\x86_64-pc-windows-msvc\release\megabox.exe" $portableStage
+          Copy-Item "target\x86_64-pc-windows-msvc\release\maxbox.exe" $portableStage
           Set-Content -Path (Join-Path $portableStage "portable.txt") -Value "Portable mode enabled"
-          Compress-Archive -Path "$portableStage\*" -DestinationPath (Join-Path $outDir "megabox-portable-win64.zip") -Force
+          Compress-Archive -Path "$portableStage\*" -DestinationPath (Join-Path $outDir "maxbox-portable-win64.zip") -Force
           Remove-Item -Recurse -Force $portableStage
           Get-ChildItem "target\x86_64-pc-windows-msvc\release\bundle\nsis\*.exe" | Copy-Item -Destination $outDir
           Get-ChildItem $outDir -File | ForEach-Object {
@@ -61,7 +61,7 @@ jobs:
       - name: Upload Windows Release Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: megabox-windows-x64
+          name: maxbox-windows-x64
           path: release-artifacts/*
           retention-days: 14
       - name: Publish GitHub Release on Tag

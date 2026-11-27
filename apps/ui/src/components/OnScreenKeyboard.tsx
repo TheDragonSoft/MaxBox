@@ -2,7 +2,7 @@
  * 10-foot on-screen keyboard used for library search from the couch.
  */
 import React from "react";
-import { useMegaBoxStore } from "../store/useMegaBoxStore";
+import { useMaxBoxStore } from "../store/useMaxBoxStore";
 import { BpButton } from "./kit";
 import { Icon } from "./icons";
 import { focusFirstIn } from "../input/focus";
@@ -13,10 +13,10 @@ const KEY_BUTTON =
   "bp-focusable bp-focus-square relative flex h-11 w-11 items-center justify-center rounded-md bg-[#333c48] text-[16px] font-bold text-bp-text hover:bg-bp-hover";
 
 export default function OnScreenKeyboard() {
-  const open = useMegaBoxStore((s) => s.overlays.osk);
-  const query = useMegaBoxStore((s) => s.oskQuery);
-  const setOskQuery = useMegaBoxStore((s) => s.setOskQuery);
-  const closeOverlay = useMegaBoxStore((s) => s.closeOverlay);
+  const open = useMaxBoxStore((s) => s.overlays.osk);
+  const query = useMaxBoxStore((s) => s.oskQuery);
+  const setOskQuery = useMaxBoxStore((s) => s.setOskQuery);
+  const closeOverlay = useMaxBoxStore((s) => s.closeOverlay);
 
   React.useEffect(() => {
     if (!open) return;
