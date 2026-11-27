@@ -1,6 +1,6 @@
 {
   "name": "megabox",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Windows-first 10-foot console & arcade launcher fusing Steam Big Picture GamepadUI with LaunchBox Big Box",
   "packageManager": "pnpm@12.21.0",

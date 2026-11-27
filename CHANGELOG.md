@@ -2,6 +2,26 @@
 
 All notable changes to MegaBox are documented here.
 
+## [0.4.0] — 2026-11-27
+
+### Summaries
+
+- **[docs]** New marketing README (logo, badges, screenshots, build instructions, controls table) + self-contained static marketing site in website/ (dark Big Picture aesthetic, hero, features, screenshots lightbox, download CTA, Valve non-affiliation disclaimer) + GitHub Actions Pages deployment workflow.
+
+- **[app, tooling, docs]** Automatic zero-key artwork sync: new scrapers/steam_store.rs resolves any game title against the public Steam storefront catalog (storesearch + appdetails, verified keyless) and streams verified CDN artwork (header/library_600x900/hero/logo on shared.akamai.steamstatic.com) into the Media Root; new scrapers/auto.rs background pass (boot +4s and after every scan, paused during gameplay, honors user locks, capped at 250 games/run with 4-way concurrency) walks artless games and falls back to an auto-downloaded LaunchBox GamesDB Metadata.zip metadata cache; new typed ScrapeProgressEvent + db.list_games_without_media; UI toasts completion and refreshes shelves live.
+
+- **[app, tooling, docs]** Rebuild apps/ui from scratch as a pure Steam Big Picture-style console UI (original code): expanding hero carousel + What's New/Friends/Recommended rails, poster-wall Library with LB/RB tabs, cinematic Game Details with properties modal, console Settings, main-menu/search/profile/quick-access/OSK overlays, onboarding wizard; new spatial focus engine + dual-layer gamepad input; kept Tauri bindings & IPC mock untouched; rewrote unit + Playwright E2E to the new flows.
+
+### Features
+
+- `06f1726` feat(core): automatic zero-key artwork sync for every game
+- `85cd460` feat(ui): rebuild apps/ui from scratch as pure Big Picture console UX
+
+### Maintenance & Docs
+
+- `fe12cb4` docs: marketing README + static website + GitHub Pages deploy workflow
+- `dce073a` ci(forgejo): remove unsupported permissions field to silence workflow warning [skip-note]
+
 ## [0.3.0] — 2026-11-27
 
 ### Summaries
