@@ -2,6 +2,18 @@
 
 All notable changes to MegaBox are documented here.
 
+## [0.2.2] — 2026-11-27
+
+### Summaries
+
+- **[ci, tooling, docs]** Add automated Forgejo tag-release workflow (.forgejo/workflows/forgejo-release.yml) and tooling/publish-forgejo-release.py publishing Portable ZIP, standalone GUI megabox.exe and SHA256SUMS.txt directly to Forgejo Releases
+
+### Maintenance & Docs
+
+- `aebfacb` ci(forgejo): publish Windows portable releases directly to Forgejo Releases on v* tags
+- `570e9d5` ci(forgejo): verify Windows cross-build without 500ing Forgejo artifact upload [skip-note]
+- `7eaa0f8` ci(forgejo): switch artifact upload to actions/upload-artifact@v3 [skip-note]
+
 ## [0.2.1] — 2026-11-27
 
 ### Summaries
