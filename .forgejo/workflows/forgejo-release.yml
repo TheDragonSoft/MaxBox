@@ -15,9 +15,6 @@ on:
         required: false
         type: string
 
-permissions:
-  contents: write
-
 jobs:
   forgejo-release:
     name: Cross-Compile Release Win64 & Publish to Forgejo Releases (devbox-host)
