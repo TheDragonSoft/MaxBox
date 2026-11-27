@@ -2,6 +2,19 @@
 
 All notable changes to MaxBox are documented here.
 
+## [0.7.0] — 2026-11-27
+
+### Summaries
+
+- **[app, tooling, docs]** Attract mode idle showcase (pulled forward from the v1.1 deferrals, ADR-0003 amendment appended): after 90 idle seconds on a booted, overlay-free, session-free shell the full-screen showcase arms — rotating hero artwork with a slow Ken Burns drift and hero-fade crossfades, logo/title with honest fallbacks, platform+playtime caption, pulsing 'press any button' hint; honest empty state when no hero art exists. Dismissal input is swallowed (module-level attractJustDismissed flag + capture-phase pointerdown swallow) so dismissing can never double-act on a focused control; game sessions force-exit; prefers-reduced-motion neutralizes both animations. Config flag attract_mode_enabled (default on, Settings → System toggle) with regenerated bindings; e2e uses Playwright virtual clock (runFor 91s) to exercise the real idle path.
+
+- **[app, tooling]** Settings completion: Launch at Startup toggle (Power page) wires the orphaned config.launch_on_startup through save_settings -> os set_launch_on_startup (Windows Run key); per-target pre-launch / post-exit hooks editor on the Game Properties versions page backed by the new set_launch_target_hooks IPC command (kiosk EditGame gate, trim/empty clears the hook) — launcher.rs already executes both hooks around the session. Reviewer's stale-props FIX applied: fresh details are pushed to the parent after saves so remounting editors can never re-seed (or silently clear) saved hooks; also tightened the missing kiosk gate on the pre-existing set_default_target command (Rust + mock parity).
+
+### Features
+
+- `e564ec9` feat(ui): attract-mode idle showcase with Ken Burns hero rotation
+- `289ebd6` feat(settings): launch-at-startup toggle + per-target launch hooks editor
+
 ## [0.6.0] — 2026-11-27
 
 ### Summaries
