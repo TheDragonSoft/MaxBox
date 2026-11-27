@@ -6,6 +6,7 @@ import React from "react";
 import { resolveMediaUrl } from "../ipc/client";
 import type { GameCard_Serialize } from "../bindings";
 import { Icon, GlyphChip, type IconName } from "./icons";
+import { VideoSnap } from "./VideoSnap";
 
 export function cx(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(" ");
@@ -156,19 +157,23 @@ export function GameCapsule({
   className?: string;
 }) {
   const game = card.game;
+  const [focused, setFocused] = React.useState(false);
   return (
     <button
       type="button"
       data-testid={`game-card-${game.id}`}
       onClick={onClick}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       className={cx(
         "bp-focusable bp-focus-grow group relative block overflow-hidden rounded-lg bg-bp-raised",
         widthClass,
         className,
       )}
     >
-      <div className="aspect-[2/3] w-full overflow-hidden rounded-lg">
+      <div className="relative aspect-[2/3] w-full overflow-hidden rounded-lg">
         <GameArt src={card.artwork.cover} alt={game.title} title={game.title} />
+        {focused ? <VideoSnap src={card.artwork.video} active /> : null}
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/70 to-transparent" />
       <div className="pointer-events-none absolute bottom-1.5 left-2 right-2 truncate text-left text-[13px] font-medium text-white/90">

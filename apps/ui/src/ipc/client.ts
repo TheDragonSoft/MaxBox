@@ -32,6 +32,7 @@ import {
   type VolumeState,
 } from "../bindings";
 import { makeMockHeader, makeMockHero, makeMockLogo, makeMockPoster, type MockArtSpec } from "./mockArt";
+import { MOCK_VIDEO_SNAP_DATA_URL } from "./mockVideo";
 
 export function isTauriRuntime(): boolean {
   if (import.meta.env.VITE_MOCK_MODE === "1") return false;
@@ -160,7 +161,7 @@ function buildMockArtwork(gameId: string, overrides?: Partial<GameArtwork_Serial
         header: makeMockHeader(spec),
         hero: makeMockHero(spec),
         logo: makeMockLogo(spec),
-        video: null,
+        video: MOCK_VIDEO_SNAP_DATA_URL,
       }
     : { cover: null, header: null, hero: null, logo: null, video: null };
   return { ...base, ...overrides };

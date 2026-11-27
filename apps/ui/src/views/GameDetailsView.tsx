@@ -18,6 +18,7 @@ import {
   relativeTime,
 } from "../components/kit";
 import { Icon } from "../components/icons";
+import { VideoSnap } from "../components/VideoSnap";
 import { focusFirstIn } from "../input/focus";
 import { GamePropertiesModal } from "./GamePropertiesModal";
 
@@ -127,6 +128,7 @@ export default function GameDetailsView() {
         <div className="absolute inset-0">
           <GameArt src={details.artwork.hero ?? details.artwork.header} alt={game.title} title={game.title} />
         </div>
+        <VideoSnap src={details.artwork.video} active className="bp-hero-fade" />
         <div className="absolute inset-0 bg-gradient-to-t from-bp-canvas via-bp-canvas/25 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-r from-black/55 via-black/10 to-transparent" />
         {details.artwork.logo ? (

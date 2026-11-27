@@ -19,6 +19,9 @@ test("pure Big Picture flow: Home hero, menu → Library tabs, OSK search, Detai
   await page.getByTestId("game-card-windows:hades").focus();
   await expect(page.getByTestId("home-spotlight-title")).toContainText("Hades");
 
+  // Focused card plays its video snap (muted, looping) after the focus dwell
+  await expect(page.getByTestId("video-snap")).toBeVisible();
+
   // Main menu overlay → Library
   await page.getByTestId("open-left-menu-btn").click();
   await expect(page.getByTestId("left-main-menu")).toBeVisible();
@@ -43,6 +46,9 @@ test("pure Big Picture flow: Home hero, menu → Library tabs, OSK search, Detai
   await page.getByTestId("game-card-windows:the-witcher-3-wild-hunt").click();
   await expect(page.getByTestId("game-details-view")).toBeVisible();
   await expect(page.getByTestId("details-play-btn")).toBeVisible();
+
+  // Details hero plays the snap behind the scrims
+  await expect(page.getByTestId("video-snap")).toBeVisible();
   await page.getByTestId("details-tab-your-stuff").click();
   await page.getByTestId("target-btn-gog:1207664643").click();
   await expect(page.getByTestId("toast-message")).toContainText("Default launch version updated");

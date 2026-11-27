@@ -8,6 +8,7 @@ import type { GameCard_Serialize } from "../bindings";
 import { useMaxBoxStore } from "../store/useMaxBoxStore";
 import { GameArt, PillTabs, SectionHeading, cx, formatPlaytime, relativeTime } from "../components/kit";
 import { Icon } from "../components/icons";
+import { VideoSnap } from "../components/VideoSnap";
 import { focusFirstIn } from "../input/focus";
 
 export default function HomeView() {
@@ -71,6 +72,7 @@ export default function HomeView() {
                             title={card.game.title}
                           />
                         </div>
+                        <VideoSnap src={card.artwork.video} active className="bp-hero-fade" />
                         <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
                         {card.artwork.logo ? (
                           <img
