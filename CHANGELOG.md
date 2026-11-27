@@ -2,6 +2,21 @@
 
 All notable changes to MaxBox are documented here.
 
+## [0.6.0] — 2026-11-27
+
+### Summaries
+
+- **[app, tooling]** Wire the four BYO-key scrapers (SteamGridDB, IGDB, ScreenScraper, EmuMovies) end to end: new scrapers::game_pipeline keyed pipeline (providers run only when every credential is configured, per-provider failures isolated as warnings), scrape_game on-demand IPC command with kiosk EditGame gate + bounded HTTP client and an honest no-providers error, Scrape After Import setting gating the background pass (boot + post-scan), keyed-first auto pass with zero-key fallback, and 'Scrape metadata & artwork…' SCRAPE NOW action in the Game Properties General page. apply_scraped_metadata now reports whether anything actually changed (locked/empty/identical values never bump updated_at or claim metadata_updated).
+
+- **[app]** Video snaps playback: new VideoSnap component mounts a muted, looping, playsInline <video> after a 900ms focus dwell (config.video_snaps_enabled gates it; broken/missing snaps honestly fall back to the poster), wired into the Home spotlight lead card, Library poster capsules (per-capsule DOM focus), and the Game Details hero — always beneath the scrims/logo so text stays readable, with bp-hero-fade crossfades matching the Steam BP hero treatment. Mock backend advertises a ~2.5KB procedurally generated WebM (headless-Chromium canvas capture) so E2E asserts real playback; Tauri paths unchanged (maxbox-media:// streams real snap files). Zero Rust changes: backend already resolves GameArtwork.video.
+
+- **[app]** Windows CI caught the legacy data migration missing TOML-escaped backslash paths: the settings.toml media-root rewrite now handles both raw and escaped legacy prefixes (plus a raw-form test), fixing the v0.5.0 tagged build.
+
+### Features
+
+- `f3ee7c9` feat(ui): debounced video snap playback on focused cards + details hero
+- `28b1bdb` feat(scrapers): wire BYO-key providers end to end
+
 ## [1.0.0] — 2026-11-27
 
 ### Summaries
