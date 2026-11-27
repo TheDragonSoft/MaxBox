@@ -22,6 +22,11 @@ export const commands = {
 	setGameFavorite: (gameId: string, favorite: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_game_favorite", { gameId, favorite }, options),
 	setGameHidden: (gameId: string, hidden: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_game_hidden", { gameId, hidden }, options),
 	setDefaultTarget: (gameId: string, targetId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_default_target", { gameId, targetId }, options),
+	/**
+	 *  Sets or clears the pre-launch / post-exit hook commands on one launch
+	 *  target. Empty or whitespace-only values clear the hook (stored as None).
+	 */
+	setLaunchTargetHooks: (gameId: string, targetId: string, preLaunchCmd: string | null, postExitCmd: string | null, options?: InvokeOptions) => __TAURI_INVOKE<GameDetails_Serialize>("set_launch_target_hooks", { gameId, targetId, preLaunchCmd, postExitCmd }, options),
 	listCollections: (options?: InvokeOptions) => __TAURI_INVOKE<Collection_Serialize[]>("list_collections", undefined, options),
 	saveCollection: (collection: Collection_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Collection_Serialize>("save_collection", { collection }, options),
 	queryCollectionGames: (collectionId: string, includeHidden: boolean, options?: InvokeOptions) => __TAURI_INVOKE<GameCard_Serialize[]>("query_collection_games", { collectionId, includeHidden }, options),

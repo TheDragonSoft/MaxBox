@@ -78,6 +78,7 @@ export interface MaxBoxApi {
   setGameFavorite(gameId: string, favorite: boolean): Promise<void>;
   setGameHidden(gameId: string, hidden: boolean): Promise<void>;
   setDefaultTarget(gameId: string, targetId: string): Promise<void>;
+  setLaunchTargetHooks(gameId: string, targetId: string, preLaunchCmd: string | null, postExitCmd: string | null): Promise<GameDetails_Serialize>;
   listCollections(): Promise<Collection_Serialize[]>;
   saveCollection(col: Collection_Deserialize): Promise<Collection_Serialize>;
   queryCollectionGames(collectionId: string, includeHidden: boolean): Promise<GameCard_Serialize[]>;
@@ -748,8 +749,25 @@ function createMockApi(): MaxBoxApi {
       if (g) g.hidden = hidden;
     },
     async setDefaultTarget(gameId, targetId) {
+      enforceUnlocked();
       const g = games.find((x) => x.id === gameId);
       if (g) g.default_target_id = targetId;
+    },
+    async setLaunchTargetHooks(gameId, targetId, preLaunchCmd, postExitCmd) {
+      enforceUnlocked();
+      const targets = targetsByGame[gameId];
+      if (!targets) throw new Error(`Game not found: ${gameId}`);
+      const target = targets.find((t) => t.id === targetId);
+      if (!target) throw new Error(`Launch target not found: ${targetId}`);
+      const normalize = (v: string | null) => {
+        const trimmed = v?.trim();
+        return trimmed ? trimmed : null;
+      };
+      target.pre_launch_cmd = normalize(preLaunchCmd);
+      target.post_exit_cmd = normalize(postExitCmd);
+      const details = await this.getGameDetails(gameId);
+      if (!details) throw new Error(`Game not found: ${gameId}`);
+      return details;
     },
     async listCollections() {
       return [...collections];
@@ -910,6 +928,7 @@ function createTauriApi(): MaxBoxApi {
     setDefaultTarget: async (gameId, targetId) => {
       await commands.setDefaultTarget(gameId, targetId);
     },
+    setLaunchTargetHooks: (gameId, targetId, preLaunchCmd, postExitCmd) => commands.setLaunchTargetHooks(gameId, targetId, preLaunchCmd, postExitCmd),
     listCollections: () => commands.listCollections(),
     saveCollection: (col) => commands.saveCollection(col),
     queryCollectionGames: (id, inc) => commands.queryCollectionGames(id, inc),

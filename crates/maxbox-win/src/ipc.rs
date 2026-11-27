@@ -585,9 +585,45 @@ pub fn set_default_target(
     game_id: String,
     target_id: String,
 ) -> Result<(), String> {
+    state.enforce_unlocked(KioskAction::EditGame)?;
     let db = state.db.lock().map_err(|e| e.to_string())?;
     db.set_default_target(&game_id, &target_id)
         .map_err(|e| e.to_string())
+}
+
+/// Sets or clears the pre-launch / post-exit hook commands on one launch
+/// target. Empty or whitespace-only values clear the hook (stored as None).
+#[tauri::command]
+#[specta::specta]
+pub fn set_launch_target_hooks(
+    state: State<'_, AppState>,
+    game_id: String,
+    target_id: String,
+    pre_launch_cmd: Option<String>,
+    post_exit_cmd: Option<String>,
+) -> Result<GameDetails, String> {
+    state.enforce_unlocked(KioskAction::EditGame)?;
+    let normalize = |value: Option<String>| -> Option<String> {
+        value.map(|v| v.trim().to_owned()).filter(|v| !v.is_empty())
+    };
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    let details = db
+        .get_game_details(&game_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| format!("Game not found: {game_id}"))?;
+    let mut target = details
+        .targets
+        .iter()
+        .find(|t| t.id == target_id)
+        .cloned()
+        .ok_or_else(|| format!("Launch target not found: {target_id}"))?;
+    target.pre_launch_cmd = normalize(pre_launch_cmd);
+    target.post_exit_cmd = normalize(post_exit_cmd);
+    db.upsert_launch_target(&target)
+        .map_err(|e| e.to_string())?;
+    db.get_game_details(&game_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| format!("Game not found: {game_id}"))
 }
 
 #[tauri::command]
@@ -1019,6 +1055,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             set_game_favorite,
             set_game_hidden,
             set_default_target,
+            set_launch_target_hooks,
             list_collections,
             save_collection,
             query_collection_games,

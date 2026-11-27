@@ -32,9 +32,12 @@ const PAGES: Array<{ id: PropsPage; label: string }> = [
 
 export function GamePropertiesModal({
   details,
+  onDetailsChanged,
   onClose,
 }: {
   details: GameDetails_Serialize;
+  /** Receives freshly fetched details so in-place edits never go stale. */
+  onDetailsChanged?: (next: GameDetails_Serialize) => void;
   onClose: () => void;
 }) {
   const showToast = useMaxBoxStore((s) => s.showToast);
@@ -45,11 +48,13 @@ export function GamePropertiesModal({
   const refetch = React.useCallback(async () => {
     const next = await api.getGameDetails(game.id);
     if (next) {
-      // The parent view re-renders on next open; in-place updates here keep
-      // toggles honest without lifting state.
+      // Push fresh details up so a remount of any child editor (favorite/
+      // hidden toggles, hooks fields) re-seeds from current truth instead of
+      // the stale snapshot this modal was opened with.
+      onDetailsChanged?.(next);
       showToast("Saved", "success");
     }
-  }, [game.id, showToast]);
+  }, [game.id, onDetailsChanged, showToast]);
 
   const withBusy = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -198,30 +203,37 @@ export function GamePropertiesModal({
                 Pick which installed launch version boots when you press PLAY.
               </p>
               {targets.map((target) => (
-                <button
-                  key={target.id}
-                  type="button"
-                  data-testid={`props-version-${target.id}`}
-                  disabled={busy}
-                  onClick={() => void setTarget(target.id)}
-                  className={cx(
-                    "bp-focusable bp-focus-square relative mb-2 flex w-full items-center gap-4 rounded-md bg-bp-panel px-5 py-3 text-left",
-                    game.default_target_id === target.id && "ring-2 ring-bp-focus",
-                  )}
-                >
-                  {game.default_target_id === target.id ? (
-                    <Icon name="check" size={18} className="text-bp-green" />
-                  ) : (
-                    <span className="h-[18px] w-[18px] rounded-full border-2 border-bp-faint" />
-                  )}
-                  <span>
-                    <span className="block text-[15px] font-semibold text-bp-text">{target.label}</span>
-                    <span className="block text-[13px] text-bp-faint">
-                      {target.installed ? "Installed" : "Not installed"}
-                      {target.region ? ` · ${target.region}` : ""}
+                <div key={target.id}>
+                  <button
+                    type="button"
+                    data-testid={`props-version-${target.id}`}
+                    disabled={busy}
+                    onClick={() => void setTarget(target.id)}
+                    className={cx(
+                      "bp-focusable bp-focus-square relative mb-2 flex w-full items-center gap-4 rounded-md bg-bp-panel px-5 py-3 text-left",
+                      game.default_target_id === target.id && "ring-2 ring-bp-focus",
+                    )}
+                  >
+                    {game.default_target_id === target.id ? (
+                      <Icon name="check" size={18} className="text-bp-green" />
+                    ) : (
+                      <span className="h-[18px] w-[18px] rounded-full border-2 border-bp-faint" />
+                    )}
+                    <span>
+                      <span className="block text-[15px] font-semibold text-bp-text">{target.label}</span>
+                      <span className="block text-[13px] text-bp-faint">
+                        {target.installed ? "Installed" : "Not installed"}
+                        {target.region ? ` · ${target.region}` : ""}
+                      </span>
                     </span>
-                  </span>
-                </button>
+                  </button>
+                  <TargetHooksEditor
+                    game={game}
+                    target={target}
+                    disabled={busy}
+                    onDetailsChanged={onDetailsChanged}
+                  />
+                </div>
               ))}
             </PageBlock>
           ) : null}
@@ -264,6 +276,82 @@ export function GamePropertiesModal({
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** Per-target pre-launch / post-exit command editor on the versions page. */
+function TargetHooksEditor({
+  game,
+  target,
+  disabled,
+  onDetailsChanged,
+}: {
+  game: GameDetails_Serialize["game"];
+  target: GameDetails_Serialize["targets"][number];
+  disabled?: boolean;
+  onDetailsChanged?: (next: GameDetails_Serialize) => void;
+}) {
+  const showToast = useMaxBoxStore((s) => s.showToast);
+  const [pre, setPre] = React.useState(target.pre_launch_cmd ?? "");
+  const [post, setPost] = React.useState(target.post_exit_cmd ?? "");
+  const [busy, setBusy] = React.useState(false);
+
+  const save = async () => {
+    setBusy(true);
+    try {
+      // Server normalizes (trim; empty clears the hook). Pull fresh details
+      // into the parent so a page-switch remount of this editor re-seeds from
+      // current truth — re-seeding stale values would silently clear saved
+      // hooks on a second save.
+      await api.setLaunchTargetHooks(game.id, target.id, pre.trim() || null, post.trim() || null);
+      const next = await api.getGameDetails(game.id);
+      if (next) onDetailsChanged?.(next);
+      showToast("Launch hooks updated", "success");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : String(err), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="mb-2 rounded-md bg-bp-panel px-5 py-4">
+      <h4 className="pb-3 text-[12px] font-bold bp-caps text-bp-faint">LAUNCH HOOKS</h4>
+      <div className="grid gap-3 md:grid-cols-2">
+        <label className="block">
+          <span className="mb-1.5 block text-[12px] font-bold bp-caps text-bp-faint">PRE-LAUNCH COMMAND</span>
+          <input
+            data-testid={`hooks-pre-${target.id}`}
+            value={pre}
+            disabled={disabled || busy}
+            onChange={(e) => setPre(e.target.value)}
+            placeholder="Optional command run before the game starts"
+            className="bp-focusable bp-focus-square w-full rounded-md bg-[#2c3540] px-4 py-2.5 text-[14px] text-bp-text placeholder:text-bp-faint disabled:opacity-40"
+          />
+        </label>
+        <label className="block">
+          <span className="mb-1.5 block text-[12px] font-bold bp-caps text-bp-faint">POST-EXIT COMMAND</span>
+          <input
+            data-testid={`hooks-post-${target.id}`}
+            value={post}
+            disabled={disabled || busy}
+            onChange={(e) => setPost(e.target.value)}
+            placeholder="Optional command run after the game exits"
+            className="bp-focusable bp-focus-square w-full rounded-md bg-[#2c3540] px-4 py-2.5 text-[14px] text-bp-text placeholder:text-bp-faint disabled:opacity-40"
+          />
+        </label>
+      </div>
+      <div className="pt-3">
+        <BpButton
+          testId={`hooks-save-${target.id}`}
+          disabled={disabled || busy}
+          tone="dark"
+          onClick={() => void save()}
+        >
+          SAVE HOOKS
+        </BpButton>
+      </div>
+    </div>
   );
 }
 

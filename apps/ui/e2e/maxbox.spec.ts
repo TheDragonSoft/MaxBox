@@ -59,6 +59,14 @@ test("pure Big Picture flow: Home hero, menu → Library tabs, OSK search, Detai
   await expect(page.getByTestId("properties-modal")).toBeVisible();
   await page.getByTestId("props-scrape-btn").click();
   await expect(page.getByTestId("toast-message")).toContainText("Scrape complete");
+
+  // Per-target launch hooks editor (pre/post commands) on the versions page
+  await page.getByTestId("props-nav-versions").click();
+  await page.getByTestId("hooks-pre-steam:292030").fill("echo pre-launch");
+  await page.getByTestId("hooks-post-steam:292030").fill("echo post-exit");
+  await page.getByTestId("hooks-save-steam:292030").click();
+  await expect(page.getByTestId("toast-message")).toContainText("Launch hooks updated");
+
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("properties-modal")).not.toBeVisible();
 
@@ -107,4 +115,8 @@ test("pure Big Picture flow: Home hero, menu → Library tabs, OSK search, Detai
 
   // System page exposes the scrape-after-import toggle
   await expect(page.getByTestId("settings-scrape-after-import-toggle")).toBeVisible();
+
+  // Power page exposes the launch-at-startup toggle
+  await page.getByTestId("settings-nav-power").click();
+  await expect(page.getByTestId("settings-launch-at-startup-toggle")).toBeVisible();
 });

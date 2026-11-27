@@ -221,7 +221,13 @@ export default function GameDetailsView() {
         </div>
       </section>
 
-      {showProps ? <GamePropertiesModal details={details} onClose={() => setShowProps(false)} /> : null}
+      {showProps ? (
+        <GamePropertiesModal
+          details={details}
+          onDetailsChanged={setDetails}
+          onClose={() => setShowProps(false)}
+        />
+      ) : null}
     </div>
   );
 }

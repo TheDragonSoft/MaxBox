@@ -346,6 +346,8 @@ function AudioPage() {
 
 function PowerPage() {
   const showToast = useMaxBoxStore((s) => s.showToast);
+  const config = useMaxBoxStore((s) => s.config);
+  const patchConfig = useMaxBoxStore((s) => s.patchConfig);
   const [armed, setArmed] = React.useState<"sleep" | "restart" | "shutdown" | "exit_app" | null>(null);
 
   const fire = (action: "sleep" | "restart" | "shutdown" | "exit_app") => {
@@ -370,6 +372,16 @@ function PowerPage() {
   return (
     <div>
       <PageTitle>Power</PageTitle>
+      <SettingsRow
+        title="Launch at Startup"
+        description="Start MaxBox automatically when this PC boots (registers the app via the Windows Run key)."
+      >
+        <BpToggle
+          testId="settings-launch-at-startup-toggle"
+          checked={config?.launch_on_startup ?? false}
+          onChange={(next) => void patchConfig({ launch_on_startup: next }).catch(() => undefined)}
+        />
+      </SettingsRow>
       {rows.map((row) => (
         <SettingsRow key={row.action} title={row.label} description={row.hint}>
           <BpButton tone={armed === row.action ? "danger" : "dark"} onClick={() => fire(row.action)}>
