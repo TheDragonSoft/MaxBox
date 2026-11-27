@@ -11,6 +11,7 @@ mod os;
 mod os_stub;
 #[cfg(windows)]
 mod os_windows;
+mod scrape;
 mod themes;
 mod updater;
 
@@ -44,7 +45,7 @@ fn main() {
     let guide_chord_enabled = Arc::new(AtomicBool::new(config.guide_chord_enabled));
 
     let app_state = AppState {
-        db: Mutex::new(db),
+        db: Arc::new(Mutex::new(db)),
         config: RwLock::new(config),
         paths,
         secrets: create_platform_secret_store(),
@@ -71,6 +72,9 @@ fn main() {
                 Arc::clone(&input_paused),
                 Arc::clone(&guide_chord_enabled),
             );
+            // Zero-action artwork: start filling artless games shortly after
+            // boot so the library completes itself without any user step.
+            crate::scrape::spawn_background_artwork_sync(app.handle().clone(), 4000);
             Ok(())
         })
         .run(tauri::generate_context!())

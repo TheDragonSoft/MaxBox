@@ -1,8 +1,10 @@
 //! Layered metadata & media scraping pipeline (zero-key baseline + optional BYO-key providers).
 
+pub mod auto;
 pub mod launchbox_db;
 pub mod local_media;
 pub mod providers;
+pub mod steam_store;
 
 use crate::config::resolve_media_file;
 use crate::db::{CatalogDb, DbError};

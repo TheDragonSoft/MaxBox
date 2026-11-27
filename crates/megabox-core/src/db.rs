@@ -595,6 +595,25 @@ impl CatalogDb {
         Ok(())
     }
 
+    /// Games that currently have no media assets at all, newest first — the
+    /// queue for the automatic zero-key artwork sync.
+    pub fn list_games_without_media(&self, limit: usize) -> Result<Vec<Game>, DbError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT g.id, g.title, g.sort_title, g.platform_id, g.release_year, g.developer,
+                    g.publisher, g.description, g.genres_json, g.max_players, g.favorite,
+                    g.hidden, g.playtime_secs, g.last_played_at, g.default_target_id,
+                    g.locked_fields_mask, g.created_at, g.updated_at
+             FROM games g
+             WHERE NOT EXISTS (SELECT 1 FROM media_assets m WHERE m.game_id = g.id)
+             ORDER BY COALESCE(g.created_at, 0) DESC
+             LIMIT ?1",
+        )?;
+        let games = stmt
+            .query_map(params![limit.max(1) as i64], row_to_game)?
+            .collect::<Result<Vec<Game>, _>>()?;
+        Ok(games)
+    }
+
     pub fn get_game_details(&self, game_id: &str) -> Result<Option<GameDetails>, DbError> {
         let Some(game) = self.get_game(game_id)? else {
             return Ok(None);

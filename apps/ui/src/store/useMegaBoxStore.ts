@@ -129,6 +129,19 @@ export const useMegaBoxStore = create<MegaBoxState>((set, get) => ({
           window.setTimeout(() => set({ sessionMessage: null }), 2600);
         }
       });
+      // Automatic zero-key artwork sync (Rust background pass): surface the
+      // result honestly and refresh the shelves so new artwork appears live.
+      void api.onScrapeProgress((ev) => {
+        if (ev.phase === "complete") {
+          if (ev.artwork_updated > 0) {
+            get().showToast(
+              `Artwork sync complete — ${ev.artwork_updated} game${ev.artwork_updated === 1 ? "" : "s"} updated`,
+              "success",
+            );
+          }
+          void get().refreshRecentCards();
+        }
+      });
     } catch (err) {
       set({ bootError: err instanceof Error ? err.message : String(err), booted: true });
     }

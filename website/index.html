@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MegaBox — Your entire game library, on the big screen</title>
+  <meta name="description" content="MegaBox is a Windows-first 10-foot console launcher inspired by Steam Big Picture. Steam, Epic, GOG, Xbox and retro ROMs in one controller-first interface." />
+  <meta property="og:title" content="MegaBox — Your entire game library, on the big screen" />
+  <meta property="og:description" content="A Windows-first 10-foot console launcher inspired by Steam Big Picture. Zero-login storefront import, instant artwork, emulation built in." />
+  <meta property="og:image" content="screenshots/home-whats-new.png" />
+  <meta property="og:type" content="website" />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="stylesheet" href="assets/styles.css" />
+</head>
+<body>
+  <nav class="nav" id="top">
+    <div class="nav-inner">
+      <a class="brand" href="#top">
+        <span class="brand-glyph" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7.2 7h9.6a4.8 4.8 0 0 1 4.7 5.7l-.7 3.4a2.4 2.4 0 0 1-4.3.9L14.6 15H9.4l-1.9 2a2.4 2.4 0 0 1-4.3-.9l-.7-3.4A4.8 4.8 0 0 1 7.2 7Z"/><path d="M8.2 10v2.6M6.9 11.3h2.6"/><circle cx="15.4" cy="10.4" r="0.9" fill="currentColor" stroke="none"/><circle cx="17.6" cy="12.4" r="0.9" fill="currentColor" stroke="none"/></svg>
+        </span>
+        MEGA<b>BOX</b>
+      </a>
+      <div class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#screenshots">Screenshots</a>
+        <a href="#controls">Controls</a>
+        <a href="#download">Download</a>
+        <a class="btn btn-small btn-ghost" href="https://github.com/TheDragonSoft/MaxBox" rel="noopener">GitHub</a>
+        <a class="btn btn-small btn-green" href="#download">Get MegaBox</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="hero-inner">
+      <p class="eyebrow">Windows 10 / 11 · x64 · Controller-first</p>
+      <h1>Your entire game library,<br/><span class="accent">on the big screen.</span></h1>
+      <p class="lede">
+        MegaBox fuses the look of Steam Big Picture with LaunchBox-style library power.
+        Scan Steam, Epic, GOG, Xbox and retro ROM folders with zero logins — then drive
+        everything from the couch with a gamepad.
+      </p>
+      <div class="hero-cta">
+        <a class="btn btn-green btn-big" href="https://github.com/TheDragonSoft/MaxBox/releases/latest" rel="noopener">Download for Windows</a>
+        <a class="btn btn-outline btn-big" href="https://github.com/TheDragonSoft/MaxBox" rel="noopener">View source</a>
+      </div>
+      <p class="hero-note">Free &amp; open source · installer or portable · no accounts, no telemetry</p>
+      <figure class="hero-shot reveal">
+        <img src="screenshots/home-whats-new.png" alt="MegaBox Home screen: spotlight carousel with The Witcher 3 and What's New cards" loading="eager" />
+        <figcaption>Home — the spotlight carousel keeps the whole library one stick-flick away</figcaption>
+      </figure>
+    </div>
+    <div class="store-strip" aria-label="Supported sources">
+      <span>Steam</span><span>Epic Games</span><span>GOG</span><span>Xbox App</span><span>ROM folders</span><span>Custom .exe</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="section" id="features">
+      <h2 class="section-title">Built for the ten-foot couch</h2>
+      <p class="section-sub">Every pixel of MegaBox is designed for a TV, a sofa and a controller — not a mouse.</p>
+      <div class="cards">
+        <article class="card reveal">
+          <div class="card-icon i-green">🎮</div>
+          <h3>Pure Big Picture UX</h3>
+          <p>Expanding spotlight carousel, poster walls, cinematic game details and slide-over menus — with crisp white focus pills everywhere.</p>
+        </article>
+        <article class="card reveal">
+          <div class="card-icon i-blue">🔌</div>
+          <h3>Zero-login import</h3>
+          <p>Steam, Epic, GOG and Xbox app installs are detected locally. No accounts, no credentials, no cloud round-trips.</p>
+        </article>
+        <article class="card reveal">
+          <div class="card-icon i-gold">🖼️</div>
+          <h3>Instant artwork</h3>
+          <p>Covers, heroes and logos straight from Steam's local cache — with a zero-key CDN fallback and custom-art pickers for everything else.</p>
+        </article>
+        <article class="card reveal">
+          <div class="card-icon i-purple">👾</div>
+          <h3>Emulation built in</h3>
+          <p>RetroArch plus standalone emulator profiles, multi-disc <code>.m3u</code>/CHD sets, and per-region versions under one game entry.</p>
+        </article>
+        <article class="card reveal">
+          <div class="card-icon i-red">🧠</div>
+          <h3>Smart Collections</h3>
+          <p>Declarative rule trees — couch co-op, backlog, favorites, platform, playtime ranges — resolved live over SQLite + FTS5 search.</p>
+        </article>
+        <article class="card reveal">
+          <div class="card-icon i-teal">🔒</div>
+          <h3>Kiosk Mode</h3>
+          <p>Lock the console with an Argon2id-backed PIN — digits or controller symbols — perfect for arcades and shared living rooms.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="screenshots">
+      <h2 class="section-title">A console UI, not a desktop app</h2>
+      <p class="section-sub">Click any shot to view it full size.</p>
+      <div class="shots">
+        <figure class="shot reveal">
+          <img src="screenshots/library.png" alt="Library poster wall with category tabs" loading="lazy" />
+          <figcaption><strong>Library</strong> — LB/RB category tabs over a 2:3 poster wall</figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="screenshots/details-hero.png" alt="Game details with hero artwork, Play button and stats" loading="lazy" />
+          <figcaption><strong>Game Details</strong> — hero art, playtime stats and launch-version switching</figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="screenshots/home-calendar.png" alt="Personal calendar of recently added games" loading="lazy" />
+          <figcaption><strong>Recommended</strong> — a personal calendar of what landed in your library</figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="screenshots/quick-access.png" alt="Quick access panel with power, volume and kiosk controls" loading="lazy" />
+          <figcaption><strong>Quick Access</strong> — power, volume and Kiosk Mode in a right-side panel</figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="screenshots/menu-overlay.png" alt="Main menu slide-over with navigation and power" loading="lazy" />
+          <figcaption><strong>Main Menu</strong> — slide-over navigation over a blurred backdrop</figcaption>
+        </figure>
+        <figure class="shot reveal">
+          <img src="screenshots/settings.png" alt="Settings with console-style left navigation" loading="lazy" />
+          <figcaption><strong>Settings</strong> — console-style pages wired to the real backend</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="controls">
+      <h2 class="section-title">Pick up any controller and just go</h2>
+      <p class="section-sub">A dual-layer input engine (native XInput daemon + HTML5 gamepad poller) drives a geometric spatial-focus system.</p>
+      <div class="glyph-row">
+        <span class="glyph g-green">A</span><span class="glyph-label">Select</span>
+        <span class="glyph g-red">B</span><span class="glyph-label">Back</span>
+        <span class="glyph g-white">X</span><span class="glyph-label">Switch view</span>
+        <span class="glyph g-white">Y</span><span class="glyph-label">Favorite</span>
+        <span class="glyph g-white">LB</span><span class="glyph-label">Prev tab</span>
+        <span class="glyph g-white">RB</span><span class="glyph-label">Next tab</span>
+        <span class="glyph g-white">≡</span><span class="glyph-label">Menu</span>
+        <span class="glyph g-white">◎</span><span class="glyph-label">Quick access</span>
+      </div>
+    </section>
+
+    <section class="section" id="download">
+      <div class="download-card reveal">
+        <h2>Bring the arcade home tonight</h2>
+        <p>Grab the installer or portable ZIP — point MegaBox at your Steam folder and ROM directories, and you're playing in minutes.</p>
+        <div class="hero-cta">
+          <a class="btn btn-green btn-big" href="https://github.com/TheDragonSoft/MaxBox/releases/latest" rel="noopener">Download for Windows</a>
+          <a class="btn btn-outline btn-big" href="https://github.com/TheDragonSoft/MaxBox#-getting-started" rel="noopener">Build from source</a>
+        </div>
+        <p class="hero-note">Windows 10 / 11 · x64 · NSIS installer or portable ZIP</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-brand">MEGA<b>BOX</b></div>
+      <div class="footer-links">
+        <a href="https://github.com/TheDragonSoft/MaxBox" rel="noopener">GitHub</a>
+        <a href="https://git.zimaserver.dpdns.org/GordyTheKat/MaxBox" rel="noopener">Forgejo (primary)</a>
+        <a href="https://github.com/TheDragonSoft/MaxBox/releases" rel="noopener">Releases</a>
+        <a href="https://github.com/TheDragonSoft/MaxBox/blob/main/docs/adr/0004-pure-steam-big-picture-ux.md" rel="noopener">Design ADR</a>
+      </div>
+      <p class="footer-note">
+        Independent open-source project — not affiliated with or endorsed by Valve Corporation.
+        “Steam” and “Big Picture” are trademarks of Valve; LaunchBox Big Box is a trademark of its respective owner.
+        In-app artwork on this page is procedurally generated demo data.
+      </p>
+      <p class="footer-copy">© <span id="year">2026</span> MegaBox contributors</p>
+    </div>
+  </footer>
+
+  <dialog class="lightbox" id="lightbox">
+    <img id="lightbox-img" src="" alt="" />
+    <p id="lightbox-caption"></p>
+    <button class="lightbox-close" id="lightbox-close" aria-label="Close">✕</button>
+  </dialog>
+
+  <script src="assets/site.js"></script>
+</body>
+</html>

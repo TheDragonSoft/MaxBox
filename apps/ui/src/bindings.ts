@@ -44,6 +44,7 @@ export const commands = {
 /** Events */
 export const events = {
 	gamepadEvent: makeEvent<GamepadEvent, GamepadEvent>("gamepad-event"),
+	scrapeProgressEvent: makeEvent<ScrapeProgressEvent_Serialize, ScrapeProgressEvent_Deserialize>("scrape-progress-event"),
 	sessionStateEvent: makeEvent<SessionStateEvent_Serialize, SessionStateEvent_Deserialize>("session-state-event"),
 };
 
@@ -524,6 +525,29 @@ export type Platform_Serialize = {
 export type PowerAction = "sleep" | "restart" | "shutdown" | "exit_app";
 
 export type ProviderStatus = { state: "ready" } | { state: "not_configured" } | { state: "error"; message: string };
+
+/**  Typed progress event for the automatic zero-key artwork sync. */
+export type ScrapeProgressEvent = ScrapeProgressEvent_Serialize | ScrapeProgressEvent_Deserialize;
+
+/**  Typed progress event for the automatic zero-key artwork sync. */
+export type ScrapeProgressEvent_Deserialize = {
+	/**  "started" | "complete" */
+	phase: string,
+	examined: number,
+	artwork_updated: number,
+	metadata_updated: number,
+	message?: string | null,
+};
+
+/**  Typed progress event for the automatic zero-key artwork sync. */
+export type ScrapeProgressEvent_Serialize = {
+	/**  "started" | "complete" */
+	phase: string,
+	examined: number,
+	artwork_updated: number,
+	metadata_updated: number,
+	message: string | null,
+};
 
 export type ScraperProviderId = "local_media" | "launch_box_db" | "steam_grid_db" | "igdb" | "screen_scraper" | "emu_movies";
 

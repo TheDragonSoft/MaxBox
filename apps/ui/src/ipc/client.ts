@@ -24,6 +24,7 @@ import {
   type PowerAction,
   type ScraperProviderInfo,
   type SecretKey,
+  type ScrapeProgressEvent,
   type SessionStateEvent_Serialize,
   type UpdateCheckResult_Serialize,
   type VolumeState,
@@ -93,6 +94,7 @@ export interface MegaBoxApi {
   checkForUpdate(): Promise<UpdateCheckResult_Serialize>;
   onGamepadEvent(cb: (ev: GamepadEvent) => void): Promise<() => void>;
   onSessionState(cb: (ev: SessionStateEvent_Serialize) => void): Promise<() => void>;
+  onScrapeProgress(cb: (ev: ScrapeProgressEvent) => void): Promise<() => void>;
 }
 
 const MOCK_ART_SPECS: Record<string, MockArtSpec> = {
@@ -855,6 +857,10 @@ function createMockApi(): MegaBoxApi {
         sessionListeners.delete(cb);
       };
     },
+    async onScrapeProgress() {
+      // Mock mode has no background scraper; nothing to subscribe to.
+      return () => {};
+    },
   };
 }
 
@@ -915,6 +921,10 @@ function createTauriApi(): MegaBoxApi {
     },
     onSessionState: async (cb) => {
       const unlisten = await events.sessionStateEvent.listen((e) => cb(e.payload));
+      return unlisten;
+    },
+    onScrapeProgress: async (cb) => {
+      const unlisten = await events.scrapeProgressEvent.listen((e) => cb(e.payload));
       return unlisten;
     },
   };

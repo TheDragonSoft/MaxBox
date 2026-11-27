@@ -4,6 +4,7 @@ use crate::input::GamepadEvent;
 use crate::launcher::{spawn_game_session, SessionStateEvent};
 use crate::os::platform as os_platform;
 use crate::os::{MonitorInfo, PowerAction, VolumeState};
+use crate::scrape::ScrapeProgressEvent;
 use crate::themes::{load_all_themes, ThemeManifest};
 use crate::updater::{check_github_release, UpdateCheckResult};
 use chrono::Utc;
@@ -37,7 +38,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_specta::{collect_commands, collect_events, Builder};
 
 pub struct AppState {
-    pub db: Mutex<CatalogDb>,
+    pub db: Arc<Mutex<CatalogDb>>,
     pub config: RwLock<AppConfig>,
     pub paths: AppPaths,
     pub secrets: Arc<dyn SecretStore>,
@@ -639,7 +640,7 @@ pub fn detect_storefronts(state: State<'_, AppState>) -> Result<DetectedStorefro
 
 #[tauri::command]
 #[specta::specta]
-pub fn scan_library(state: State<'_, AppState>) -> Result<ImportReport, String> {
+pub fn scan_library(state: State<'_, AppState>, app: AppHandle) -> Result<ImportReport, String> {
     let cfg = state.config.read().map_err(|e| e.to_string())?.clone();
     let mut candidates = Vec::new();
 
@@ -693,6 +694,11 @@ pub fn scan_library(state: State<'_, AppState>) -> Result<ImportReport, String> 
     let media_root = cfg.effective_media_root(&state.paths);
     let local_linked = index_local_media_root(&db, &media_root).map_err(|e| e.to_string())?;
     report.media_linked += local_linked;
+
+    // Zero-action artwork: the background sync fills in every artless game
+    // (Steam storefront CDN + LaunchBox metadata) without any user step.
+    crate::scrape::spawn_background_artwork_sync(app, 0);
+
     Ok(report)
 }
 
@@ -907,7 +913,11 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             power_action,
             check_for_update,
         ])
-        .events(collect_events![GamepadEvent, SessionStateEvent])
+        .events(collect_events![
+            GamepadEvent,
+            SessionStateEvent,
+            ScrapeProgressEvent
+        ])
 }
 
 #[cfg(test)]
