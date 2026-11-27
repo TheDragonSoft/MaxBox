@@ -1,6 +1,19 @@
 # Changelog
 
-All notable changes to MegaBox are documented here.
+All notable changes to MaxBox are documented here.
+
+## [1.0.0] — 2026-11-27
+
+### Summaries
+
+- **[app, tooling, ci, docs]** Full product rebrand MegaBox -> MaxBox (ADR-0005): crates maxbox-core/maxbox-win, binary maxbox.exe, media protocol maxbox-media://, data dir %LOCALAPPDATA%/MaxBox with one-time legacy migration (dir rename + settings.toml media-root prefix rewrite, tested), updater slug, registry Run key, release scripts/workflows (MaxBox release titles, maxbox-* assets), @maxbox/ui package, UI strings/wordmarks, README + marketing site.
+
+- **[app]** Console sound design + motion polish: original WebAudio synth engine (nav tick, confirm/back chirps, error buzz, boot pad — zero audio assets), sounds wired into the central 10-foot input router + error toasts + boot; boot splash with logo and animated loading bar; view-swap rise+fade on route changes; hero artwork crossfade on spotlight changes; staggered card entrances on Home shelves/grids; interface-sound toggle + volume in Quick Access; prefers-reduced-motion disables all motion.
+
+### Features
+
+- `479c75a` feat!: full rebrand MegaBox -> MaxBox with legacy data migration (ADR-0005)
+- `43aab1c` feat(ui): console sound design + motion polish (sfx, boot splash, transitions)
 
 ## [0.4.0] — 2026-11-27
 
