@@ -48,7 +48,7 @@ jobs:
           cp "${CARGO_TARGET_DIR}/x86_64-pc-windows-msvc/debug/megabox.exe" ./megabox-win64-debug.exe
       - name: Upload cross-compiled Windows debug .exe
         if: always()
-        uses: https://code.forgejo.org/forgejo/upload-artifact@v4
+        uses: actions/upload-artifact@v3
         with:
           name: megabox-win64-debug-${{ github.run_number }}
           path: megabox-win64-debug.exe
