@@ -2,6 +2,16 @@
 
 All notable changes to MegaBox are documented here.
 
+## [0.3.0] — 2026-11-27
+
+### Summaries
+
+- **[app, docs]** Rebuild MegaBox as a pure Steam Big Picture (GamepadUI) launcher with working Windows XInput + HTML5 gamepad navigation, fixed Steam artwork & Windows media protocol resolution, and native custom game + artwork adding (ADR-0004).
+
+### Features
+
+- `9686940` feat(ui): rebuild pure Steam Big Picture UX, fix Windows gamepad & artwork, add custom game pickers
+
 ## [0.2.2] — 2026-11-27
 
 ### Summaries
