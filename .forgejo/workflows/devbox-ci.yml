@@ -13,6 +13,9 @@ jobs:
   fast-check:
     name: Hygiene, UI E2E, Rust Tests & Windows Cross-Build (devbox-host)
     runs-on: devbox-host
+    timeout-minutes: 30
+    env:
+      CARGO_TARGET_DIR: /home/dev/.cache/megabox-ci-target
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,11 +45,12 @@ jobs:
         run: |
           ./tooling/check-windows.sh check
           ./tooling/check-windows.sh build
+          cp "${CARGO_TARGET_DIR}/x86_64-pc-windows-msvc/debug/megabox.exe" ./megabox-win64-debug.exe
       - name: Upload cross-compiled Windows debug .exe
         if: always()
         uses: https://code.forgejo.org/forgejo/upload-artifact@v4
         with:
           name: megabox-win64-debug-${{ github.run_number }}
-          path: target/x86_64-pc-windows-msvc/debug/megabox.exe
+          path: megabox-win64-debug.exe
           if-no-files-found: ignore
           retention-days: 14

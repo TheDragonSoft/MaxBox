@@ -62,7 +62,7 @@ case "${MODE}" in
     ensure_frontend_dist
     echo "==> Cross-compiling MegaBox debug .exe for ${TARGET}..."
     run_cargo_win build --workspace
-    EXE_PATH="target/${TARGET}/debug/megabox.exe"
+    EXE_PATH="${CARGO_TARGET_DIR:-target}/${TARGET}/debug/megabox.exe"
     if [[ -f "${EXE_PATH}" ]]; then
       file "${EXE_PATH}" || ls -lh "${EXE_PATH}"
     fi
@@ -71,7 +71,7 @@ case "${MODE}" in
     ensure_frontend_dist
     echo "==> Cross-compiling MegaBox release .exe for ${TARGET}..."
     run_cargo_win build --workspace --release
-    EXE_PATH="target/${TARGET}/release/megabox.exe"
+    EXE_PATH="${CARGO_TARGET_DIR:-target}/${TARGET}/release/megabox.exe"
     if [[ -f "${EXE_PATH}" ]]; then
       file "${EXE_PATH}" || ls -lh "${EXE_PATH}"
     fi
