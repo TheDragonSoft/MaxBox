@@ -11,48 +11,62 @@ export type PromptButton =
   | "page_prev"
   | "page_next";
 
-const LABELS: Record<ControllerFamily, Record<PromptButton, { text: string; color: string }>> = {
+const LABELS: Record<ControllerFamily, Record<PromptButton, { text: string; pill?: boolean }>> = {
   xbox: {
-    confirm: { text: "A", color: "#22c55e" },
-    back: { text: "B", color: "#ef4444" },
-    view_switch: { text: "Y", color: "#eab308" },
-    favorite: { text: "X", color: "#3b82f6" },
-    menu: { text: "≡", color: "#94a3b8" },
-    quick_access: { text: "◈", color: "#94a3b8" },
-    page_prev: { text: "LB", color: "#cbd5e1" },
-    page_next: { text: "RB", color: "#cbd5e1" },
+    confirm: { text: "A" },
+    back: { text: "B" },
+    view_switch: { text: "Y" },
+    favorite: { text: "X" },
+    menu: { text: "MENU", pill: true },
+    quick_access: { text: "•••", pill: true },
+    page_prev: { text: "LB", pill: true },
+    page_next: { text: "RB", pill: true },
   },
   play_station: {
-    confirm: { text: "✕", color: "#60a5fa" },
-    back: { text: "○", color: "#fb7185" },
-    view_switch: { text: "△", color: "#34d399" },
-    favorite: { text: "□", color: "#e879f9" },
-    menu: { text: "OPT", color: "#94a3b8" },
-    quick_access: { text: "PS", color: "#94a3b8" },
-    page_prev: { text: "L1", color: "#cbd5e1" },
-    page_next: { text: "R1", color: "#cbd5e1" },
+    confirm: { text: "✕" },
+    back: { text: "○" },
+    view_switch: { text: "△" },
+    favorite: { text: "□" },
+    menu: { text: "OPT", pill: true },
+    quick_access: { text: "PS", pill: true },
+    page_prev: { text: "L1", pill: true },
+    page_next: { text: "R1", pill: true },
   },
   nintendo: {
-    confirm: { text: "A", color: "#f87171" },
-    back: { text: "B", color: "#fbbf24" },
-    view_switch: { text: "X", color: "#60a5fa" },
-    favorite: { text: "Y", color: "#34d399" },
-    menu: { text: "+", color: "#94a3b8" },
-    quick_access: { text: "-", color: "#94a3b8" },
-    page_prev: { text: "L", color: "#cbd5e1" },
-    page_next: { text: "R", color: "#cbd5e1" },
+    confirm: { text: "A" },
+    back: { text: "B" },
+    view_switch: { text: "X" },
+    favorite: { text: "Y" },
+    menu: { text: "+", pill: true },
+    quick_access: { text: "•••", pill: true },
+    page_prev: { text: "L", pill: true },
+    page_next: { text: "R", pill: true },
   },
   keyboard_mouse: {
-    confirm: { text: "Enter", color: "#38bdf8" },
-    back: { text: "Esc", color: "#f87171" },
-    view_switch: { text: "V", color: "#eab308" },
-    favorite: { text: "F", color: "#60a5fa" },
-    menu: { text: "M", color: "#94a3b8" },
-    quick_access: { text: "Q", color: "#94a3b8" },
-    page_prev: { text: "[", color: "#cbd5e1" },
-    page_next: { text: "]", color: "#cbd5e1" },
+    confirm: { text: "ENTER", pill: true },
+    back: { text: "ESC", pill: true },
+    view_switch: { text: "F1", pill: true },
+    favorite: { text: "F", pill: true },
+    menu: { text: "M", pill: true },
+    quick_access: { text: "Q", pill: true },
+    page_prev: { text: "LB", pill: true },
+    page_next: { text: "RB", pill: true },
   },
 };
+
+export function GlyphBadge({ button }: { button: PromptButton }) {
+  const family = useMegaBoxStore((s) => s.glyphFamily);
+  const glyph = LABELS[family][button];
+  return (
+    <span
+      className={`inline-flex items-center justify-center font-extrabold text-[10px] leading-none bg-[#e5e9f0] text-[#0e141b] shadow-sm ${
+        glyph.pill ? "h-5 px-2 rounded-[3px]" : "w-5 h-5 rounded-full"
+      }`}
+    >
+      {glyph.text}
+    </span>
+  );
+}
 
 export function GlyphPrompt({
   button,
@@ -63,25 +77,13 @@ export function GlyphPrompt({
   label: string;
   onClick?: () => void;
 }) {
-  const family = useMegaBoxStore((s) => s.glyphFamily);
-  const glyph = LABELS[family][button];
-
   return (
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-xs font-medium text-[var(--mb-text-muted)] hover:text-[var(--mb-text)] hover:bg-white/5 transition-colors cursor-pointer"
+      className="inline-flex items-center gap-2 px-2 py-1 rounded-[3px] text-[12px] font-semibold tracking-wide text-[#c7d0db] hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
     >
-      <span
-        className="inline-flex min-w-6 h-6 px-1.5 items-center justify-center rounded-full text-[11px] font-bold border"
-        style={{
-          borderColor: glyph.color,
-          color: glyph.color,
-          backgroundColor: `${glyph.color}1a`,
-        }}
-      >
-        {glyph.text}
-      </span>
+      <GlyphBadge button={button} />
       <span>{label}</span>
     </button>
   );

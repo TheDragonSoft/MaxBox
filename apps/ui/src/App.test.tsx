@@ -1,51 +1,44 @@
 import { describe, expect, it } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { applyThemeManifest } from "./themes/applyTheme";
+import { classifyGamepadId, claimInputAction } from "./input/useGamepadPoller";
 import { App } from "./App";
 
-describe("Theme sanitizer & MegaBox 10-foot shell", () => {
-  it("applies safe --mb-* tokens and strips CSS injection attempts", () => {
-    applyThemeManifest({
-      id: "test-theme",
-      name: "Test",
-      description: "Test",
-      built_in: false,
-      tokens: {
-        "--mb-accent": "#ff00aa",
-        "--mb-bad": "url(https://evil.example/a.png)",
-        "background": "red",
-      },
-      layout: {
-        wheel_curve: "arcade",
-        card_radius_px: 14,
-        blur_strength_px: 10,
-        show_video_backdrop: true,
-      },
-    });
-    expect(document.documentElement.style.getPropertyValue("--mb-accent")).toBe("#ff00aa");
-    expect(document.documentElement.style.getPropertyValue("--mb-bad")).toBe("");
-    expect(document.documentElement.dataset.themeId).toBe("test-theme");
+describe("Steam Big Picture MegaBox shell & gamepad helpers", () => {
+  it("classifies PlayStation, Nintendo, and Xbox controllers accurately and deduplicates rapid duplicate presses", () => {
+    expect(classifyGamepadId("DualSense Wireless Controller (054c-0ce6)")).toBe("play_station");
+    expect(classifyGamepadId("Nintendo Switch Pro Controller")).toBe("nintendo");
+    expect(classifyGamepadId("Xbox Wireless Controller (STANDARD GAMEPAD)")).toBe("xbox");
+    expect(claimInputAction("confirm")).toBe(true);
+    expect(claimInputAction("confirm")).toBe(false);
   });
 
-  it("renders Home Hub, navigates to Library, switches views, and displays honest em-dash for missing metadata", async () => {
+  it("renders Steam Big Picture Home, Library LB/RB tabs, Add Custom Game modal, and honest em-dash metadata", async () => {
     render(<App />);
     await waitFor(() => expect(screen.getByTestId("home-hub-view")).toBeInTheDocument());
+    expect(screen.getByTestId("home-spotlight-title")).toHaveTextContent("The Witcher 3: Wild Hunt");
 
+    // Navigate to Library and switch tabs
     fireEvent.click(screen.getByTestId("nav-tab-library"));
-    await waitFor(() => expect(screen.getByTestId("game-browser-view")).toBeInTheDocument());
-    expect(screen.getByTestId("view-mode-wheel")).toBeInTheDocument();
-
-    // Switch to Cover Wall and Split List
-    fireEvent.click(screen.getByTestId("view-switch-cover_wall"));
-    expect(screen.getByTestId("view-mode-cover_wall")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId("view-switch-split_list"));
-    expect(screen.getByTestId("view-mode-split_list")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("library-view")).toBeInTheDocument());
+    expect(screen.getByTestId("library-poster-grid")).toBeInTheDocument();
 
     // Open unscraped game and verify missing fields stay "—" (never fabricated)
-    fireEvent.click(screen.getByTestId("game-row-switch:unscraped-indie-prototype"));
+    fireEvent.click(screen.getByTestId("game-card-switch:unscraped-indie-prototype"));
     await waitFor(() => expect(screen.getByTestId("game-details-view")).toBeInTheDocument());
     expect(screen.getByTestId("details-year")).toHaveTextContent("—");
     expect(screen.getByTestId("details-developer")).toHaveTextContent("—");
+
+    // Open Add Custom Game modal and add a custom PC game
+    fireEvent.click(screen.getByTestId("topbar-add-game-btn"));
+    await waitFor(() => expect(screen.getByTestId("add-custom-game-modal")).toBeInTheDocument());
+    fireEvent.change(screen.getByTestId("add-game-path-input"), {
+      target: { value: "D:\\Games\\Balatro\\Balatro.exe" },
+    });
+    fireEvent.change(screen.getByTestId("add-game-title-input"), {
+      target: { value: "Balatro" },
+    });
+    fireEvent.click(screen.getByTestId("add-game-submit-btn"));
+    await waitFor(() => expect(screen.getByTestId("game-details-view")).toBeInTheDocument());
+    expect(screen.getByTestId("toast-message")).toHaveTextContent('Added "Balatro" to Library');
   });
 });

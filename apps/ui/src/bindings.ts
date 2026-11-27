@@ -12,7 +12,11 @@ export const commands = {
 	kioskSetPin: (pin: string, options?: InvokeOptions) => __TAURI_INVOKE<KioskStatus>("kiosk_set_pin", { pin }, options),
 	kioskUnlock: (pin: string, options?: InvokeOptions) => __TAURI_INVOKE<KioskStatus>("kiosk_unlock", { pin }, options),
 	kioskLock: (options?: InvokeOptions) => __TAURI_INVOKE<KioskStatus>("kiosk_lock", undefined, options),
-	queryGames: (query: GameQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Game_Serialize[]>("query_games", { query }, options),
+	queryGames: (query: GameQuery_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<GameCard_Serialize[]>("query_games", { query }, options),
+	addCustomGame: (req: AddCustomGameRequest_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<GameDetails_Serialize>("add_custom_game", { req }, options),
+	setGameArtwork: (gameId: string, kind: MediaAssetKind, sourcePath: string, options?: InvokeOptions) => __TAURI_INVOKE<GameDetails_Serialize>("set_game_artwork", { gameId, kind, sourcePath }, options),
+	removeGame: (gameId: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("remove_game", { gameId }, options),
+	pickFile: (kind: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("pick_file", { kind }, options),
 	getGameDetails: (gameId: string, options?: InvokeOptions) => __TAURI_INVOKE<GameDetails_Serialize | null>("get_game_details", { gameId }, options),
 	updateGameMetadata: (gameId: string, patch: GameMetadataPatch_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Game_Serialize>("update_game_metadata", { gameId, patch }, options),
 	setGameFavorite: (gameId: string, favorite: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_game_favorite", { gameId, favorite }, options),
@@ -20,7 +24,7 @@ export const commands = {
 	setDefaultTarget: (gameId: string, targetId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_default_target", { gameId, targetId }, options),
 	listCollections: (options?: InvokeOptions) => __TAURI_INVOKE<Collection_Serialize[]>("list_collections", undefined, options),
 	saveCollection: (collection: Collection_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<Collection_Serialize>("save_collection", { collection }, options),
-	queryCollectionGames: (collectionId: string, includeHidden: boolean, options?: InvokeOptions) => __TAURI_INVOKE<Game_Serialize[]>("query_collection_games", { collectionId, includeHidden }, options),
+	queryCollectionGames: (collectionId: string, includeHidden: boolean, options?: InvokeOptions) => __TAURI_INVOKE<GameCard_Serialize[]>("query_collection_games", { collectionId, includeHidden }, options),
 	detectStorefronts: (options?: InvokeOptions) => __TAURI_INVOKE<DetectedStorefronts>("detect_storefronts", undefined, options),
 	scanLibrary: (options?: InvokeOptions) => __TAURI_INVOKE<ImportReport>("scan_library", undefined, options),
 	listEmulators: (options?: InvokeOptions) => __TAURI_INVOKE<EmulatorProfile_Serialize[]>("list_emulators", undefined, options),
@@ -44,6 +48,36 @@ export const events = {
 };
 
 /* Types */
+export type AddCustomGameRequest = AddCustomGameRequest_Serialize | AddCustomGameRequest_Deserialize;
+
+export type AddCustomGameRequest_Deserialize = {
+	title: string,
+	platform_id: string,
+	exe_or_rom_path: string,
+	args: string[],
+	working_dir?: string | null,
+	emulator_id?: string | null,
+	core_name?: string | null,
+	cover_path?: string | null,
+	header_path?: string | null,
+	hero_path?: string | null,
+	logo_path?: string | null,
+};
+
+export type AddCustomGameRequest_Serialize = {
+	title: string,
+	platform_id: string,
+	exe_or_rom_path: string,
+	args: string[],
+	working_dir: string | null,
+	emulator_id: string | null,
+	core_name: string | null,
+	cover_path: string | null,
+	header_path: string | null,
+	hero_path: string | null,
+	logo_path: string | null,
+};
+
 /**
  *  Persisted user configuration stored in `settings.toml`.
  *  Never holds plaintext external API keys or plaintext kiosk PINs.
@@ -206,6 +240,48 @@ export type FieldLockMask = number;
 /**  Canonical library game entry. */
 export type Game = Game_Serialize | Game_Deserialize;
 
+/**  Resolved artwork slots (local file paths or zero-key public Steam CDN URLs). */
+export type GameArtwork = GameArtwork_Serialize | GameArtwork_Deserialize;
+
+/**  Resolved artwork slots (local file paths or zero-key public Steam CDN URLs). */
+export type GameArtwork_Deserialize = {
+	cover?: string | null,
+	header?: string | null,
+	hero?: string | null,
+	logo?: string | null,
+	video?: string | null,
+};
+
+/**  Resolved artwork slots (local file paths or zero-key public Steam CDN URLs). */
+export type GameArtwork_Serialize = {
+	cover: string | null,
+	header: string | null,
+	hero: string | null,
+	logo: string | null,
+	video: string | null,
+};
+
+/**  Catalog card record returned for Home shelves & Library grids (avoids N+1 artwork lookups). */
+export type GameCard = GameCard_Serialize | GameCard_Deserialize;
+
+/**  Catalog card record returned for Home shelves & Library grids (avoids N+1 artwork lookups). */
+export type GameCard_Deserialize = {
+	game: Game_Deserialize,
+	platform_name: string,
+	artwork: GameArtwork_Deserialize,
+	source_kinds: string[],
+	target_count: number,
+};
+
+/**  Catalog card record returned for Home shelves & Library grids (avoids N+1 artwork lookups). */
+export type GameCard_Serialize = {
+	game: Game_Serialize,
+	platform_name: string,
+	artwork: GameArtwork_Serialize,
+	source_kinds: string[],
+	target_count: number,
+};
+
 /**  Enriched catalog record returned to the 10-foot UI for Game Details & cards. */
 export type GameDetails = GameDetails_Serialize | GameDetails_Deserialize;
 
@@ -214,6 +290,7 @@ export type GameDetails_Deserialize = {
 	game: Game_Deserialize,
 	platform_name: string,
 	box_profile: BoxGeometryProfile,
+	artwork: GameArtwork_Deserialize,
 	targets: LaunchTarget_Deserialize[],
 	media: { [key in string]: MediaAsset },
 	collection_ids: string[],
@@ -224,6 +301,7 @@ export type GameDetails_Serialize = {
 	game: Game_Serialize,
 	platform_name: string,
 	box_profile: BoxGeometryProfile,
+	artwork: GameArtwork_Serialize,
 	targets: LaunchTarget_Serialize[],
 	media: { [key in string]: MediaAsset },
 	collection_ids: string[],
@@ -410,7 +488,7 @@ export type MediaAsset = {
  *  Media asset slots supported by MegaBox's predictable Media Root layout.
  *  `Music` is preserved in the v1 schema so v1.1 background music lands without migrations.
  */
-export type MediaAssetKind = "clear_logo" | "box_front" | "box_back" | "box_spine" | "hero" | "video_snap" | "music";
+export type MediaAssetKind = "clear_logo" | "box_front" | "header" | "box_back" | "box_spine" | "hero" | "video_snap" | "music";
 
 export type MonitorInfo = {
 	id: string,

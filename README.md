@@ -1,6 +1,6 @@
 # MegaBox
 
-**MegaBox** is a Windows-first 10-foot console & arcade game launcher fusing **Steam Big Picture (`GamepadUI`)** UX with **LaunchBox Big Box** presentation (wheels, video snaps, 3D boxes, attract mode, and unified library scraping).
+**MegaBox** is an open-source, Windows-first 10-foot **Steam Big Picture (`GamepadUI`)** style game launcher with automatic PC storefront scanning (Steam, Epic, GOG, Xbox), effortless custom/non-Steam game & artwork adding, and built-in emulator support.
 
 ## Quickstart
 

@@ -1,10 +1,12 @@
 //! SQLite (`WAL` + `FTS5`) catalog repository for MegaBox.
 
 use crate::collections::{default_smart_collections, SmartRule};
+use crate::importers::steam::steam_public_cdn_artwork;
 use crate::model::{
     compute_sort_title, BoxGeometryProfile, Collection, CollectionKind, EmulatorKind,
-    EmulatorProfile, FieldLockMask, Game, GameDetails, GameMetadataPatch, GameQuery, GameSortBy,
-    LaunchSource, LaunchTarget, MediaAsset, MediaAssetKind, Platform, PlaySession, ScrapedMetadata,
+    EmulatorProfile, FieldLockMask, Game, GameArtwork, GameCard, GameDetails, GameMetadataPatch,
+    GameQuery, GameSortBy, LaunchSource, LaunchTarget, MediaAsset, MediaAssetKind, Platform,
+    PlaySession, ScrapedMetadata,
 };
 use chrono::Utc;
 use rusqlite::{params, params_from_iter, types::Value as SqlValue, Connection, OptionalExtension};
@@ -608,6 +610,7 @@ impl CatalogDb {
         )?;
         let targets = self.list_launch_targets(game_id)?;
         let media = self.list_media_assets(game_id)?;
+        let artwork = resolve_game_artwork(&media, &targets);
         let mut stmt = self
             .conn
             .prepare("SELECT collection_id FROM collection_games WHERE game_id = ?1")?;
@@ -618,10 +621,46 @@ impl CatalogDb {
             game,
             platform_name,
             box_profile,
+            artwork,
             targets,
             media,
             collection_ids,
         }))
+    }
+
+    /// Enriches a list of games with resolved artwork (local cache + Steam CDN fallback),
+    /// platform display names, and launch-source summaries in one pass.
+    pub fn enrich_games_to_cards(&self, games: Vec<Game>) -> Result<Vec<GameCard>, DbError> {
+        let platforms: BTreeMap<String, String> = self
+            .list_platforms()?
+            .into_iter()
+            .map(|p| (p.id, p.name))
+            .collect();
+        let mut cards = Vec::with_capacity(games.len());
+        for game in games {
+            let platform_name = platforms
+                .get(&game.platform_id)
+                .cloned()
+                .unwrap_or_else(|| game.platform_id.clone());
+            let targets = self.list_launch_targets(&game.id)?;
+            let media = self.list_media_assets(&game.id)?;
+            let artwork = resolve_game_artwork(&media, &targets);
+            let mut source_kinds: Vec<String> = targets
+                .iter()
+                .map(|t| t.source.kind_str().to_owned())
+                .collect();
+            source_kinds.sort();
+            source_kinds.dedup();
+            let target_count = u32::try_from(targets.len()).unwrap_or(u32::MAX);
+            cards.push(GameCard {
+                game,
+                platform_name,
+                artwork,
+                source_kinds,
+                target_count,
+            });
+        }
+        Ok(cards)
     }
 
     /// Queries games using indexed filters and optional FTS5 prefix search.
@@ -990,6 +1029,51 @@ impl CatalogDb {
         tx.commit()?;
         Ok(())
     }
+}
+
+fn resolve_game_artwork(
+    media: &BTreeMap<String, MediaAsset>,
+    targets: &[LaunchTarget],
+) -> GameArtwork {
+    let mut art = GameArtwork {
+        cover: media
+            .get(MediaAssetKind::BoxFront.as_str())
+            .map(|a| a.path.clone()),
+        header: media
+            .get(MediaAssetKind::Header.as_str())
+            .map(|a| a.path.clone()),
+        hero: media
+            .get(MediaAssetKind::Hero.as_str())
+            .map(|a| a.path.clone()),
+        logo: media
+            .get(MediaAssetKind::ClearLogo.as_str())
+            .map(|a| a.path.clone()),
+        video: media
+            .get(MediaAssetKind::VideoSnap.as_str())
+            .map(|a| a.path.clone()),
+    };
+
+    // For Steam games, automatically populate any missing local cache slot from Steam's public CDN.
+    let steam_app_id = targets.iter().find_map(|t| match &t.source {
+        LaunchSource::Steam { app_id, .. } => Some(app_id.as_str()),
+        _ => None,
+    });
+    if let Some(app_id) = steam_app_id {
+        let cdn = steam_public_cdn_artwork(app_id);
+        if art.cover.is_none() {
+            art.cover = cdn.cover;
+        }
+        if art.header.is_none() {
+            art.header = cdn.header;
+        }
+        if art.hero.is_none() {
+            art.hero = cdn.hero;
+        }
+        if art.logo.is_none() {
+            art.logo = cdn.logo;
+        }
+    }
+    art
 }
 
 fn row_to_game(row: &rusqlite::Row<'_>) -> rusqlite::Result<Game> {

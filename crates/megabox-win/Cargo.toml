@@ -23,8 +23,9 @@ thiserror.workspace = true
 tokio.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-gilrs = "0.11"
+gilrs = { version = "0.11", default-features = false, features = ["xinput"] }
 keyring = { version = "3.6", features = ["windows-native"] }
+rfd = { version = "0.15", default-features = false, features = ["common-controls-v6"] }
 windows = { version = "0.58", features = [
     "Win32_Foundation",
     "Win32_Graphics_Gdi",

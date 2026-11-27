@@ -77,6 +77,39 @@ fn hex_val(b: u8) -> Option<u8> {
     }
 }
 
+/// Normalizes a canonical filesystem path into a forward-slash string with any Windows
+/// verbatim `\\?\` prefix stripped (and lowercased on Windows for case-insensitive drive/folder matching).
+pub fn normalize_path_for_prefix(path: &Path) -> String {
+    let raw = path.to_string_lossy();
+    let stripped = raw
+        .strip_prefix(r"\\?\UNC\")
+        .map(|rest| format!("//{rest}"))
+        .or_else(|| raw.strip_prefix(r"\\?\").map(str::to_owned))
+        .unwrap_or_else(|| raw.into_owned());
+    let slashes = stripped.replace('\\', "/");
+    let trimmed = slashes.trim_end_matches('/');
+    #[cfg(windows)]
+    {
+        trimmed.to_ascii_lowercase()
+    }
+    #[cfg(not(windows))]
+    {
+        trimmed.to_owned()
+    }
+}
+
+/// Returns true iff `candidate` is strictly equal to or inside `root` along a path segment boundary.
+pub fn path_is_within_root(candidate: &Path, root: &Path) -> bool {
+    let cand_norm = normalize_path_for_prefix(candidate);
+    let root_norm = normalize_path_for_prefix(root);
+    if root_norm.is_empty() {
+        return false;
+    }
+    cand_norm == root_norm
+        || (cand_norm.starts_with(&root_norm)
+            && cand_norm.as_bytes().get(root_norm.len()) == Some(&b'/'))
+}
+
 /// Resolves a requested media path and strictly confines it inside `allowed_roots`
 /// (rejecting `..` path traversal and arbitrary filesystem reads with `Forbidden`).
 pub fn resolve_confined_media_path(
@@ -84,17 +117,42 @@ pub fn resolve_confined_media_path(
     requested_path: &str,
 ) -> Result<PathBuf, MediaAccessError> {
     let decoded = percent_decode(requested_path);
-    let cleaned = decoded.trim_start_matches('/');
-    if cleaned.is_empty() || cleaned.contains('\0') {
+    if decoded.is_empty() || decoded.contains('\0') {
         return Err(MediaAccessError::Forbidden);
     }
 
-    let candidate_raw = PathBuf::from(cleaned);
-    let candidate_paths: Vec<PathBuf> = if candidate_raw.is_absolute() {
-        vec![candidate_raw]
+    let cleaned = decoded.trim_start_matches('/');
+    if cleaned.is_empty() {
+        return Err(MediaAccessError::Forbidden);
+    }
+
+    // Reject explicit parent-dir traversal segments up front.
+    let has_parent_dir = Path::new(cleaned)
+        .components()
+        .any(|c| matches!(c, std::path::Component::ParentDir));
+    if has_parent_dir {
+        return Err(MediaAccessError::Forbidden);
+    }
+
+    let mut candidate_paths: Vec<PathBuf> = Vec::new();
+    // On Windows, URIs like `/C:/Steam/...` become `C:/Steam/...` after stripping leading `/`.
+    let cleaned_path = PathBuf::from(cleaned);
+    let looks_like_windows_drive = cleaned.len() >= 2
+        && cleaned.as_bytes()[0].is_ascii_alphabetic()
+        && cleaned.as_bytes()[1] == b':';
+
+    if cleaned_path.is_absolute() || looks_like_windows_drive {
+        candidate_paths.push(cleaned_path);
     } else {
-        allowed_roots.iter().map(|r| r.join(cleaned)).collect()
-    };
+        // On Unix, also allow absolute `/...` paths if they fall within an allowed root.
+        let decoded_path = PathBuf::from(&decoded);
+        if decoded_path.is_absolute() {
+            candidate_paths.push(decoded_path);
+        }
+        for root in allowed_roots {
+            candidate_paths.push(root.join(cleaned));
+        }
+    }
 
     let canonical_roots: Vec<PathBuf> = allowed_roots
         .iter()
@@ -111,16 +169,15 @@ pub fn resolve_confined_media_path(
         if !canon.is_file() {
             return Err(MediaAccessError::Forbidden);
         }
-        if canonical_roots.iter().any(|root| canon.starts_with(root)) {
+        if canonical_roots
+            .iter()
+            .any(|root| path_is_within_root(&canon, root))
+        {
             return Ok(canon);
         }
         return Err(MediaAccessError::Forbidden);
     }
 
-    // If path contained `..` traversal attempts outside roots, return Forbidden.
-    if cleaned.contains("..") {
-        return Err(MediaAccessError::Forbidden);
-    }
     Err(MediaAccessError::NotFound)
 }
 
@@ -256,5 +313,15 @@ mod tests {
         // Path traversal blocked with 403
         let traversal = serve_media_request(&roots, "/../outside/secret.txt", None);
         assert_eq!(traversal.status(), StatusCode::FORBIDDEN);
+
+        // Sibling prefix (`media2`) must NOT match `media` root
+        assert!(path_is_within_root(
+            Path::new(r"\\?\C:\MegaBox\media\PC\cover.jpg"),
+            Path::new(r"C:\MegaBox\media")
+        ));
+        assert!(!path_is_within_root(
+            Path::new(r"\\?\C:\MegaBox\media2\secret.jpg"),
+            Path::new(r"C:\MegaBox\media")
+        ));
     }
 }

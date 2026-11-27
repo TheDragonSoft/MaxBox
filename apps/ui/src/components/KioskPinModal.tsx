@@ -39,13 +39,14 @@ export function KioskPinModal({
   return (
     <div
       data-testid="kiosk-pin-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-md p-6"
+      data-focus-scope="modal"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-6"
     >
-      <div className="mb-panel-elevated w-full max-w-md p-6 shadow-2xl">
+      <div className="w-full max-w-md bg-[#161d26] border border-white/15 rounded-[4px] p-6 shadow-2xl">
         <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2.5 text-lg font-bold">
+          <div className="flex items-center gap-2.5 text-base font-extrabold text-white">
             {modal.mode === "set" ? (
-              <ShieldCheck className="w-5 h-5 text-[var(--mb-accent)]" />
+              <ShieldCheck className="w-5 h-5 text-[#1a9fff]" />
             ) : (
               <Lock className="w-5 h-5 text-amber-400" />
             )}
@@ -53,15 +54,16 @@ export function KioskPinModal({
           </div>
           <button
             type="button"
+            data-focusable="true"
             onClick={onClose}
             aria-label="Close PIN modal"
-            className="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"
+            className="sbp-menu-item p-1.5 text-[#9aa3ae] hover:text-white cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <p className="text-sm text-[var(--mb-text-muted)] mb-5">
+        <p className="text-xs text-[#9aa3ae] mb-5">
           {modal.reason ?? "Enter a 4-digit or controller-button PIN (stored as salted Argon2id hash)."}
         </p>
 
@@ -69,7 +71,7 @@ export function KioskPinModal({
           {[0, 1, 2, 3].map((slot) => (
             <div
               key={slot}
-              className="w-12 h-14 rounded-xl border border-[var(--mb-border)] bg-black/40 flex items-center justify-center text-2xl font-bold"
+              className="w-12 h-14 rounded-[3px] border border-white/15 bg-[#0e141b] flex items-center justify-center text-2xl font-bold text-white"
             >
               {pin[slot] ? "•" : ""}
             </div>
@@ -77,31 +79,34 @@ export function KioskPinModal({
         </div>
 
         {error && (
-          <div role="alert" className="text-center text-sm text-rose-400 mb-4 font-medium">
+          <div role="alert" className="text-center text-xs text-rose-400 mb-4 font-bold">
             {error}
           </div>
         )}
 
         <div className="grid grid-cols-6 gap-2">
-          {SYMBOLS.map((sym) => (
+          {SYMBOLS.map((sym, idx) => (
             <button
               key={sym}
               type="button"
+              data-focusable="true"
+              data-focus-default={idx === 0 ? "true" : undefined}
               data-testid={`pin-key-${sym}`}
               onClick={() => void pushChar(sym)}
-              className="h-11 rounded-lg bg-white/8 hover:bg-[var(--mb-accent-soft)] hover:border-[var(--mb-accent)] border border-transparent font-bold text-sm cursor-pointer"
+              className="sbp-menu-item h-11 bg-[#232b36] hover:bg-[#313c4b] font-extrabold text-sm text-white cursor-pointer"
             >
               {sym}
             </button>
           ))}
         </div>
 
-        <div className="flex justify-between items-center mt-4 text-xs text-[var(--mb-text-muted)]">
-          <span>Supports digits 0–9 &amp; D-pad/face symbols (U/D/L/R/A/B/X/Y)</span>
+        <div className="flex justify-between items-center mt-4 text-xs text-[#8e98a6]">
+          <span>Digits 0–9 &amp; D-pad/face symbols</span>
           <button
             type="button"
+            data-focusable="true"
             onClick={() => setPin("")}
-            className="text-rose-300 hover:underline cursor-pointer"
+            className="text-rose-300 hover:underline font-bold cursor-pointer"
           >
             Clear
           </button>

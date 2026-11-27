@@ -27,19 +27,25 @@ export function OnScreenKeyboard({
   return (
     <div
       data-testid="osk-modal"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-md p-8"
+      data-focus-scope="modal"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-md p-8"
+      onClick={onClose}
     >
-      <div className="mb-panel-elevated w-full max-w-3xl p-6 shadow-2xl">
+      <div
+        className="w-full max-w-3xl bg-[#161d26] border border-white/15 rounded-[4px] p-6 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3 text-lg font-semibold">
-            <Search className="w-5 h-5 text-[var(--mb-accent)]" />
-            <span>10-Foot Search</span>
+          <div className="flex items-center gap-2.5 text-base font-extrabold text-white">
+            <Search className="w-5 h-5 text-[#1a9fff]" />
+            <span>Search Library</span>
           </div>
           <button
             type="button"
+            data-focusable="true"
             onClick={onClose}
             aria-label="Close search keyboard"
-            className="p-2 rounded-lg hover:bg-white/10 cursor-pointer"
+            className="sbp-menu-item p-2 text-[#9aa3ae] hover:text-white cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -49,55 +55,66 @@ export function OnScreenKeyboard({
           type="text"
           value={value}
           autoFocus
-          placeholder="Type or click keys to filter 10,000+ games via FTS5..."
+          placeholder="Search titles, genres, or developers..."
           onChange={(e) => commit(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === "Escape") onClose();
           }}
-          className="w-full rounded-xl bg-black/40 border border-[var(--mb-border)] px-4 py-3 text-xl font-medium focus:outline-none focus:border-[var(--mb-accent)] mb-5"
+          className="w-full rounded-[3px] bg-[#0e141b] border border-white/15 px-4 py-3 text-xl font-semibold text-white focus:outline-none focus:border-[#1a9fff] mb-5"
         />
 
         <div className="space-y-2">
           {ROWS.map((row, rIdx) => (
             <div key={rIdx} className="flex justify-center gap-2">
-              {row.map((key) => (
+              {row.map((key, cIdx) => (
                 <button
                   key={key}
                   type="button"
+                  data-focusable="true"
+                  data-focus-row={`osk-r${rIdx}`}
+                  data-focus-default={rIdx === 1 && cIdx === 0 ? "true" : undefined}
                   onClick={() => commit(value + key.toLowerCase())}
-                  className="w-14 h-12 rounded-lg bg-white/8 hover:bg-[var(--mb-accent-soft)] hover:border-[var(--mb-accent)] border border-transparent text-base font-semibold transition-all cursor-pointer"
+                  className="sbp-menu-item w-14 h-12 bg-[#232b36] hover:bg-[#313c4b] text-base font-bold text-white cursor-pointer"
                 >
                   {key}
                 </button>
               ))}
             </div>
           ))}
-          <div className="flex justify-center gap-3 pt-2">
+          <div className="flex justify-center gap-2.5 pt-2">
             <button
               type="button"
+              data-focusable="true"
+              data-focus-row="osk-actions"
               onClick={() => commit(value + " ")}
-              className="px-14 h-12 rounded-lg bg-white/8 hover:bg-[var(--mb-accent-soft)] font-semibold cursor-pointer"
+              className="sbp-menu-item px-14 h-12 bg-[#232b36] text-white font-bold cursor-pointer"
             >
               Space
             </button>
             <button
               type="button"
+              data-focusable="true"
+              data-focus-row="osk-actions"
               onClick={() => commit(value.slice(0, -1))}
-              className="px-6 h-12 rounded-lg bg-white/8 hover:bg-white/15 inline-flex items-center gap-2 font-semibold cursor-pointer"
+              className="sbp-menu-item px-5 h-12 bg-[#232b36] text-white inline-flex items-center gap-2 font-bold cursor-pointer"
             >
               <Delete className="w-4 h-4" /> Backspace
             </button>
             <button
               type="button"
+              data-focusable="true"
+              data-focus-row="osk-actions"
               onClick={() => commit("")}
-              className="px-6 h-12 rounded-lg bg-white/8 hover:bg-red-500/20 text-red-300 font-semibold cursor-pointer"
+              className="sbp-menu-item px-5 h-12 bg-[#232b36] text-rose-300 font-bold cursor-pointer"
             >
               Clear
             </button>
             <button
               type="button"
+              data-focusable="true"
+              data-focus-row="osk-actions"
               onClick={onClose}
-              className="px-8 h-12 rounded-lg bg-[var(--mb-accent)] text-slate-950 font-bold cursor-pointer"
+              className="sbp-play-btn px-8 h-12 font-extrabold cursor-pointer"
             >
               Done
             </button>

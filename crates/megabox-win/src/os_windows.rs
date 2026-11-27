@@ -22,7 +22,8 @@ use windows::Win32::System::Diagnostics::ToolHelp::{
 use windows::Win32::System::Power::SetSuspendState;
 use windows::Win32::System::Registry::{
     RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW, HKEY,
-    HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE, REG_DWORD, REG_SZ, REG_VALUE_TYPE,
+    HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_SET_VALUE, REG_DWORD, REG_SZ,
+    REG_VALUE_TYPE,
 };
 use windows::Win32::System::Threading::{
     OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_FORMAT, PROCESS_QUERY_LIMITED_INFORMATION,
@@ -274,4 +275,106 @@ pub fn execute_power_action(action: PowerAction) -> Result<(), String> {
             .map_err(|e| e.to_string()),
         PowerAction::ExitApp => Ok(()),
     }
+}
+
+fn read_registry_string(root: HKEY, subkey: &str, value_name: &str) -> Option<String> {
+    let wide_subkey = to_wide(subkey);
+    let wide_val = to_wide(value_name);
+    unsafe {
+        let mut hkey = HKEY::default();
+        if RegOpenKeyExW(root, PCWSTR(wide_subkey.as_ptr()), 0, KEY_READ, &mut hkey).is_err() {
+            return None;
+        }
+        let mut byte_len: u32 = 0;
+        let mut kind = REG_VALUE_TYPE::default();
+        let probe = RegQueryValueExW(
+            hkey,
+            PCWSTR(wide_val.as_ptr()),
+            None,
+            Some(&mut kind),
+            None,
+            Some(&mut byte_len),
+        );
+        if probe.is_err() || kind != REG_SZ || byte_len < 2 {
+            let _ = RegCloseKey(hkey);
+            return None;
+        }
+        let word_len = (byte_len as usize).div_ceil(2);
+        let mut buf = vec![0u16; word_len];
+        let mut actual_len = byte_len;
+        let status = RegQueryValueExW(
+            hkey,
+            PCWSTR(wide_val.as_ptr()),
+            None,
+            Some(&mut kind),
+            Some(buf.as_mut_ptr().cast::<u8>()),
+            Some(&mut actual_len),
+        );
+        let _ = RegCloseKey(hkey);
+        if status.is_err() {
+            return None;
+        }
+        let nul_pos = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+        let raw = String::from_utf16_lossy(&buf[..nul_pos]).trim().to_owned();
+        if raw.is_empty() {
+            None
+        } else {
+            Some(raw.replace('/', "\\"))
+        }
+    }
+}
+
+/// Detects the user's real Steam install directory from Windows Registry (`HKCU` / `HKLM`).
+pub fn detect_steam_path_from_registry() -> Option<String> {
+    let candidates = [
+        (HKEY_CURRENT_USER, r"Software\Valve\Steam", "SteamPath"),
+        (
+            HKEY_LOCAL_MACHINE,
+            r"SOFTWARE\WOW6432Node\Valve\Steam",
+            "InstallPath",
+        ),
+        (HKEY_LOCAL_MACHINE, r"SOFTWARE\Valve\Steam", "InstallPath"),
+    ];
+    for (root, subkey, val) in candidates {
+        if let Some(found) = read_registry_string(root, subkey, val) {
+            if Path::new(&found).is_dir() {
+                return Some(found);
+            }
+        }
+    }
+    None
+}
+
+/// Opens a native Windows file/folder dialog (`IFileOpenDialog` via `rfd`) for adding custom games or artwork.
+pub fn pick_file_dialog(kind: &str) -> Option<String> {
+    let picked = match kind {
+        "folder" => rfd::FileDialog::new()
+            .set_title("Select Folder")
+            .pick_folder(),
+        "executable" => rfd::FileDialog::new()
+            .set_title("Select Game Executable or Shortcut")
+            .add_filter(
+                "Games & Executables",
+                &["exe", "lnk", "bat", "cmd", "url", "ps1"],
+            )
+            .add_filter("All Files", &["*"])
+            .pick_file(),
+        "image" => rfd::FileDialog::new()
+            .set_title("Select Game Artwork Image")
+            .add_filter("Images", &["png", "jpg", "jpeg", "webp", "gif", "bmp"])
+            .pick_file(),
+        "rom" => rfd::FileDialog::new()
+            .set_title("Select ROM or Disc Image")
+            .add_filter(
+                "ROMs & Discs",
+                &[
+                    "iso", "chd", "cue", "m3u", "rvz", "wbfs", "nsp", "xci", "sfc", "smc", "nes",
+                    "gba", "nds", "n64", "z64", "bin", "zip", "7z", "cso", "pbp",
+                ],
+            )
+            .add_filter("All Files", &["*"])
+            .pick_file(),
+        _ => rfd::FileDialog::new().pick_file(),
+    };
+    picked.map(|p| p.to_string_lossy().into_owned())
 }

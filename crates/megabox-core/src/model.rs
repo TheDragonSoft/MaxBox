@@ -196,6 +196,7 @@ pub struct LaunchTarget {
 pub enum MediaAssetKind {
     ClearLogo,
     BoxFront,
+    Header,
     BoxBack,
     BoxSpine,
     Hero,
@@ -204,9 +205,10 @@ pub enum MediaAssetKind {
 }
 
 impl MediaAssetKind {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::ClearLogo,
         Self::BoxFront,
+        Self::Header,
         Self::BoxBack,
         Self::BoxSpine,
         Self::Hero,
@@ -218,6 +220,7 @@ impl MediaAssetKind {
         match self {
             Self::ClearLogo => "clear_logo",
             Self::BoxFront => "box_front",
+            Self::Header => "header",
             Self::BoxBack => "box_back",
             Self::BoxSpine => "box_spine",
             Self::Hero => "hero",
@@ -230,6 +233,7 @@ impl MediaAssetKind {
         match raw {
             "clear_logo" => Some(Self::ClearLogo),
             "box_front" => Some(Self::BoxFront),
+            "header" => Some(Self::Header),
             "box_back" => Some(Self::BoxBack),
             "box_spine" => Some(Self::BoxSpine),
             "hero" => Some(Self::Hero),
@@ -244,6 +248,7 @@ impl MediaAssetKind {
         match self {
             Self::ClearLogo => "Clear Logo",
             Self::BoxFront => "Box Front",
+            Self::Header => "Header",
             Self::BoxBack => "Box Back",
             Self::BoxSpine => "Box Spine",
             Self::Hero => "Hero",
@@ -337,12 +342,33 @@ pub fn compute_sort_title(title: &str) -> String {
     trimmed.to_owned()
 }
 
+/// Resolved artwork slots (local file paths or zero-key public Steam CDN URLs).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct GameArtwork {
+    pub cover: Option<String>,
+    pub header: Option<String>,
+    pub hero: Option<String>,
+    pub logo: Option<String>,
+    pub video: Option<String>,
+}
+
+/// Catalog card record returned for Home shelves & Library grids (avoids N+1 artwork lookups).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct GameCard {
+    pub game: Game,
+    pub platform_name: String,
+    pub artwork: GameArtwork,
+    pub source_kinds: Vec<String>,
+    pub target_count: u32,
+}
+
 /// Enriched catalog record returned to the 10-foot UI for Game Details & cards.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct GameDetails {
     pub game: Game,
     pub platform_name: String,
     pub box_profile: BoxGeometryProfile,
+    pub artwork: GameArtwork,
     pub targets: Vec<LaunchTarget>,
     pub media: BTreeMap<String, MediaAsset>,
     pub collection_ids: Vec<String>,

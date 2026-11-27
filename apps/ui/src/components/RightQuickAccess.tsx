@@ -1,14 +1,8 @@
 import { useState } from "react";
 import {
-  Box,
-  Film,
-  LayoutGrid,
-  List,
   Lock,
   Monitor,
-  Palette,
   Power,
-  RotateCcw,
   Shield,
   Sliders,
   Unlock,
@@ -16,25 +10,21 @@ import {
   VolumeX,
   X,
 } from "lucide-react";
-import type { DefaultLibraryView, PowerAction } from "../bindings";
+import type { PowerAction } from "../bindings";
 import { useMegaBoxStore } from "../store/useMegaBoxStore";
 
 export function RightQuickAccess() {
   const show = useMegaBoxStore((s) => s.showQuickAccess);
   const bootstrap = useMegaBoxStore((s) => s.bootstrap);
-  const viewMode = useMegaBoxStore((s) => s.viewMode);
   const volume = useMegaBoxStore((s) => s.volume);
   const monitors = useMegaBoxStore((s) => s.monitors);
   const updateInfo = useMegaBoxStore((s) => s.updateInfo);
   const setShowQuickAccess = useMegaBoxStore((s) => s.setShowQuickAccess);
-  const setViewMode = useMegaBoxStore((s) => s.setViewMode);
-  const switchTheme = useMegaBoxStore((s) => s.switchTheme);
   const setVolume = useMegaBoxStore((s) => s.setVolume);
   const setMonitorFullscreen = useMegaBoxStore((s) => s.setMonitorFullscreen);
   const kioskLock = useMegaBoxStore((s) => s.kioskLock);
   const openPinModal = useMegaBoxStore((s) => s.openPinModal);
   const runPowerAction = useMegaBoxStore((s) => s.runPowerAction);
-  const saveConfig = useMegaBoxStore((s) => s.saveConfig);
 
   const [pendingPower, setPendingPower] = useState<PowerAction | null>(null);
 
@@ -45,192 +35,92 @@ export function RightQuickAccess() {
   return (
     <div
       data-testid="right-quick-access"
-      className="fixed inset-0 z-40 flex justify-end bg-black/60 backdrop-blur-sm"
+      data-focus-scope="drawer"
+      className="fixed inset-0 z-40 flex justify-end bg-black/65 backdrop-blur-sm"
       onClick={() => {
         setPendingPower(null);
         setShowQuickAccess(false);
       }}
     >
       <aside
-        className="w-96 h-full mb-panel-elevated rounded-none border-y-0 border-r-0 p-6 overflow-y-auto mb-no-scrollbar space-y-6 shadow-2xl"
+        className="w-96 h-full sbp-drawer border-l border-white/10 p-6 overflow-y-auto mb-no-scrollbar space-y-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-lg font-bold">
-            <Sliders className="w-5 h-5 text-[var(--mb-accent)]" />
+        <div className="flex items-center justify-between pb-4 border-b border-white/10">
+          <div className="flex items-center gap-2.5 text-base font-extrabold text-white">
+            <Sliders className="w-5 h-5 text-[#1a9fff]" />
             <span>Quick Access</span>
           </div>
           <button
             type="button"
+            data-focusable="true"
             onClick={() => setShowQuickAccess(false)}
             aria-label="Close Quick Access"
-            className="p-2 rounded-lg hover:bg-white/10 cursor-pointer"
+            className="sbp-menu-item p-2 text-[#9aa3ae] hover:text-white cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {updateInfo?.update_available && (
-          <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-xs">
+          <div className="p-3.5 rounded-[3px] bg-emerald-500/15 border border-emerald-400/40 text-xs">
             <div className="font-bold text-emerald-300">
               Update Available: v{updateInfo.latest_version}
             </div>
-            <div className="text-[var(--mb-text-muted)] mt-0.5">
-              Passive check against GitHub Releases (no silent install).
+            <div className="text-[#9aa3ae] mt-0.5">
+              Download the latest release from GitHub when ready.
             </div>
           </div>
         )}
 
-        {/* View Mode */}
-        <section className="space-y-2">
-          <div className="text-xs uppercase tracking-wider text-[var(--mb-text-muted)] font-semibold">
-            Showcase View Mode
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {(
-              [
-                { id: "wheel", label: "Wheel", icon: RotateCcw },
-                { id: "cover_wall", label: "Cover Wall", icon: LayoutGrid },
-                { id: "split_list", label: "Split List", icon: List },
-              ] as const
-            ).map((item) => {
-              const Icon = item.icon;
-              const active = viewMode === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  data-testid={`quick-view-${item.id}`}
-                  onClick={() => setViewMode(item.id as DefaultLibraryView)}
-                  className={`flex flex-col items-center gap-1.5 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer ${
-                    active
-                      ? "bg-[var(--mb-accent-soft)] border-[var(--mb-accent)] text-[var(--mb-accent)]"
-                      : "bg-white/5 border-transparent hover:bg-white/10"
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  <span>{item.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Themes */}
-        <section className="space-y-2">
-          <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-[var(--mb-text-muted)] font-semibold">
-            <Palette className="w-3.5 h-3.5" />
-            <span>Theme</span>
-          </div>
-          <div className="grid grid-cols-1 gap-2">
-            {bootstrap.themes.map((t) => {
-              const active = bootstrap.config.active_theme === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  data-testid={`theme-btn-${t.id}`}
-                  onClick={() => void switchTheme(t.id)}
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-left cursor-pointer ${
-                    active
-                      ? "bg-[var(--mb-accent-soft)] border-[var(--mb-accent)]"
-                      : "bg-white/5 border-transparent hover:bg-white/10"
-                  }`}
-                >
-                  <div>
-                    <div className="text-sm font-semibold">{t.name}</div>
-                    <div className="text-[11px] text-[var(--mb-text-muted)] line-clamp-1">
-                      {t.description}
-                    </div>
-                  </div>
-                  <span
-                    className="w-4 h-4 rounded-full border border-white/30 shrink-0"
-                    style={{ backgroundColor: t.tokens["--mb-accent"] ?? "#38bdf8" }}
-                  />
-                </button>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Showcase toggles */}
-        <section className="space-y-2">
-          <div className="text-xs uppercase tracking-wider text-[var(--mb-text-muted)] font-semibold">
-            Visual Showcase
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={() =>
-                void saveConfig({ video_snaps_enabled: !bootstrap.config.video_snaps_enabled })
-              }
-              className={`flex items-center justify-center gap-2 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer ${
-                bootstrap.config.video_snaps_enabled
-                  ? "bg-[var(--mb-accent-soft)] border-[var(--mb-accent)]"
-                  : "bg-white/5 border-transparent"
-              }`}
-            >
-              <Film className="w-4 h-4" />
-              <span>Video Snaps</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void saveConfig({ box_3d_enabled: !bootstrap.config.box_3d_enabled })}
-              className={`flex items-center justify-center gap-2 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer ${
-                bootstrap.config.box_3d_enabled
-                  ? "bg-[var(--mb-accent-soft)] border-[var(--mb-accent)]"
-                  : "bg-white/5 border-transparent"
-              }`}
-            >
-              <Box className="w-4 h-4" />
-              <span>3D Box Art</span>
-            </button>
-          </div>
-        </section>
-
         {/* Master Audio (WASAPI) */}
-        <section className="space-y-2">
-          <div className="flex items-center justify-between text-xs uppercase tracking-wider text-[var(--mb-text-muted)] font-semibold">
-            <span>Master Volume {volume.supported ? "(WASAPI)" : "(Preview)"}</span>
-            <span>{volume.muted ? "Muted" : `${volPercent}%`}</span>
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between text-[11px] uppercase tracking-[0.16em] text-[#8e98a6] font-extrabold">
+            <span>Audio {volume.supported ? "(Windows)" : "(Preview)"}</span>
+            <span className="text-white">{volume.muted ? "Muted" : `${volPercent}%`}</span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 bg-[#1a2029] p-3 rounded-[3px]">
             <button
               type="button"
+              data-focusable="true"
+              data-focus-default="true"
               onClick={() => void setVolume(volume.level ?? 0.75, !volume.muted)}
               aria-label="Toggle mute"
-              className="p-2 rounded-lg bg-white/8 hover:bg-white/15 cursor-pointer"
+              className="sbp-menu-item p-2 bg-white/8 text-white cursor-pointer"
             >
               {volume.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             </button>
             <input
               type="range"
+              data-focusable="true"
               min={0}
               max={100}
+              step={5}
               value={volPercent}
               onChange={(e) => void setVolume(Number(e.target.value) / 100, false)}
-              className="w-full accent-[var(--mb-accent)] cursor-pointer"
+              className="w-full accent-[#1a9fff] cursor-pointer"
             />
           </div>
         </section>
 
         {/* Target Display */}
         {monitors.length > 0 && (
-          <section className="space-y-2">
-            <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-[var(--mb-text-muted)] font-semibold">
+          <section className="space-y-2.5">
+            <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-[#8e98a6] font-extrabold">
               <Monitor className="w-3.5 h-3.5" />
-              <span>Target Display</span>
+              <span>Display Output</span>
             </div>
             <div className="space-y-1.5">
               {monitors.map((m, idx) => (
                 <button
                   key={m.id}
                   type="button"
+                  data-focusable="true"
                   onClick={() => void setMonitorFullscreen(idx, true)}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs cursor-pointer"
+                  className="sbp-menu-item w-full flex items-center justify-between px-3.5 py-2.5 bg-[#1a2029] hover:bg-white/10 text-xs font-semibold text-white cursor-pointer"
                 >
-                  <span className="font-medium truncate">{m.name}</span>
-                  <span className="text-[var(--mb-text-muted)]">
+                  <span className="truncate">{m.name}</span>
+                  <span className="text-[#8e98a6]">
                     {m.width}×{m.height}
                   </span>
                 </button>
@@ -240,19 +130,20 @@ export function RightQuickAccess() {
         )}
 
         {/* Kiosk PIN Lock */}
-        <section className="space-y-2">
-          <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-[var(--mb-text-muted)] font-semibold">
+        <section className="space-y-2.5">
+          <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-[#8e98a6] font-extrabold">
             <Shield className="w-3.5 h-3.5" />
             <span>Kiosk Mode (PIN Lock)</span>
           </div>
           {bootstrap.kiosk.locked ? (
             <button
               type="button"
+              data-focusable="true"
               data-testid="quick-kiosk-unlock"
               onClick={() =>
                 openPinModal({ mode: "unlock", reason: "Enter 4-symbol PIN to unlock Kiosk Mode" })
               }
-              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 font-semibold text-sm cursor-pointer"
+              className="sbp-menu-item w-full flex items-center justify-center gap-2 py-2.5 bg-amber-500/20 border border-amber-400/50 text-amber-200 font-bold text-xs cursor-pointer"
             >
               <Unlock className="w-4 h-4" />
               <span>Unlock Kiosk Mode</span>
@@ -260,11 +151,12 @@ export function RightQuickAccess() {
           ) : (
             <button
               type="button"
+              data-focusable="true"
               data-testid="quick-kiosk-lock"
               onClick={() => void kioskLock()}
-              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-white/8 hover:bg-white/15 font-semibold text-sm cursor-pointer"
+              className="sbp-menu-item w-full flex items-center justify-center gap-2 py-2.5 bg-[#1a2029] hover:bg-white/10 text-white font-bold text-xs cursor-pointer"
             >
-              <Lock className="w-4 h-4 text-[var(--mb-accent)]" />
+              <Lock className="w-4 h-4 text-[#66c0f4]" />
               <span>
                 {bootstrap.kiosk.pin_configured ? "Lock Kiosk Mode" : "Set Kiosk PIN & Lock"}
               </span>
@@ -273,37 +165,39 @@ export function RightQuickAccess() {
         </section>
 
         {/* 2-Step Power Menu */}
-        <section className="space-y-2 border-t border-[var(--mb-border)] pt-4">
-          <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-[var(--mb-text-muted)] font-semibold">
+        <section className="space-y-2.5 border-t border-white/10 pt-5">
+          <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.16em] text-[#8e98a6] font-extrabold">
             <Power className="w-3.5 h-3.5" />
-            <span>Power Menu (2-Step Confirm)</span>
+            <span>Power (2-Step Confirm)</span>
           </div>
 
           {pendingPower ? (
             <div
               data-testid="power-confirm-box"
-              className="p-3.5 rounded-xl bg-rose-500/15 border border-rose-400/40 space-y-3"
+              className="p-4 rounded-[3px] bg-rose-500/15 border border-rose-400/40 space-y-3"
             >
-              <div className="text-sm font-semibold text-rose-200">
+              <div className="text-xs font-bold text-rose-100">
                 Confirm action: {pendingPower.replace("_", " ").toUpperCase()}?
               </div>
               <div className="flex gap-2">
                 <button
                   type="button"
+                  data-focusable="true"
                   data-testid="power-confirm-yes"
                   onClick={() => {
                     const act = pendingPower;
                     setPendingPower(null);
                     void runPowerAction(act);
                   }}
-                  className="flex-1 py-2 rounded-lg bg-rose-500 text-white font-bold text-xs cursor-pointer"
+                  className="sbp-btn flex-1 py-2 bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-xs cursor-pointer"
                 >
                   Confirm
                 </button>
                 <button
                   type="button"
+                  data-focusable="true"
                   onClick={() => setPendingPower(null)}
-                  className="flex-1 py-2 rounded-lg bg-white/10 text-xs font-semibold cursor-pointer"
+                  className="sbp-btn flex-1 py-2 bg-[#2a323e] text-white text-xs font-bold cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -322,9 +216,10 @@ export function RightQuickAccess() {
                 <button
                   key={p.id}
                   type="button"
+                  data-focusable="true"
                   data-testid={`power-btn-${p.id}`}
                   onClick={() => setPendingPower(p.id)}
-                  className="py-2.5 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-transparent hover:border-rose-400/40 text-xs font-semibold cursor-pointer"
+                  className="sbp-menu-item py-2.5 bg-[#1a2029] hover:bg-rose-500/20 text-white text-xs font-bold cursor-pointer"
                 >
                   {p.label}
                 </button>

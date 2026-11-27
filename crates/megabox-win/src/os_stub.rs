@@ -39,3 +39,11 @@ pub fn open_shell_uri(uri: &str) -> Result<(), String> {
 pub fn execute_power_action(_action: PowerAction) -> Result<(), String> {
     Ok(())
 }
+
+pub fn detect_steam_path_from_registry() -> Option<String> {
+    None
+}
+
+pub fn pick_file_dialog(_kind: &str) -> Option<String> {
+    None
+}

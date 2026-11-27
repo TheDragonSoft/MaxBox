@@ -293,7 +293,21 @@ fn is_steam_runtime_tool(app_id: &str, name: &str) -> bool {
         || lower.contains("redistributables")
 }
 
-/// Scans Steam's local `appcache/librarycache` (both flat and modern `<appid>/` subdir layouts).
+/// Zero-key official Steam static CDN URLs used only as fallback when local `librarycache` files miss.
+pub fn steam_public_cdn_artwork(app_id: &str) -> crate::model::GameArtwork {
+    let base =
+        format!("https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/{app_id}");
+    crate::model::GameArtwork {
+        cover: Some(format!("{base}/library_600x900.jpg")),
+        header: Some(format!("{base}/header.jpg")),
+        hero: Some(format!("{base}/library_hero.jpg")),
+        logo: Some(format!("{base}/logo.png")),
+        video: None,
+    }
+}
+
+/// Scans Steam's local `appcache/librarycache` across flat (`<appid>_*.jpg`),
+/// direct subfolder (`<appid>/*.jpg`), and modern 2025+ hashed subfolder (`<appid>/<hash>/*.jpg`) layouts.
 pub fn discover_steam_librarycache_media(
     library_cache: &Path,
     app_id: &str,
@@ -303,30 +317,61 @@ pub fn discover_steam_librarycache_media(
         (
             MediaAssetKind::BoxFront,
             &[
+                "library_600x900_2x.jpg",
                 "library_600x900.jpg",
                 "library_600x900.png",
+                "library_capsule_2x.jpg",
                 "library_capsule.jpg",
+                "library_capsule.png",
             ],
         ),
         (
-            MediaAssetKind::Hero,
-            &["library_hero.jpg", "library_hero.png"],
+            MediaAssetKind::Header,
+            &["header.jpg", "header.png", "capsule_616x353.jpg"],
         ),
-        (MediaAssetKind::ClearLogo, &["logo.png", "logo.webp"]),
+        (
+            MediaAssetKind::Hero,
+            &[
+                "library_hero_2x.jpg",
+                "library_hero.jpg",
+                "library_hero.png",
+            ],
+        ),
+        (
+            MediaAssetKind::ClearLogo,
+            &["logo_2x.png", "logo.png", "logo.webp"],
+        ),
     ];
+
+    // Pre-collect any modern hashed subdirectories inside `librarycache/<appid>/`
+    let app_dir = library_cache.join(app_id);
+    let mut subdirs = Vec::new();
+    if app_dir.is_dir() {
+        subdirs.push(app_dir.clone());
+        if let Ok(entries) = fs::read_dir(&app_dir) {
+            for entry in entries.flatten() {
+                let p = entry.path();
+                if p.is_dir() {
+                    subdirs.push(p);
+                }
+            }
+        }
+    }
 
     for (kind, suffixes) in probes {
         let mut matched: Option<PathBuf> = None;
-        for suffix in *suffixes {
+        'search: for suffix in *suffixes {
             let flat = library_cache.join(format!("{app_id}_{suffix}"));
             if flat.is_file() {
                 matched = Some(flat);
-                break;
+                break 'search;
             }
-            let nested = library_cache.join(app_id).join(suffix);
-            if nested.is_file() {
-                matched = Some(nested);
-                break;
+            for dir in &subdirs {
+                let candidate = dir.join(suffix);
+                if candidate.is_file() {
+                    matched = Some(candidate);
+                    break 'search;
+                }
             }
         }
         if let Some(path) = matched {

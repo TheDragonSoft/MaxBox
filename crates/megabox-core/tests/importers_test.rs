@@ -120,6 +120,117 @@ fn steam_epic_gog_cross_store_collapses_into_one_game_with_multiple_targets() {
 }
 
 #[test]
+fn steam_nested_hashed_librarycache_and_cdn_fallback_resolve_artwork() {
+    let tmp = tempdir().unwrap();
+    let steam_root = tmp.path().join("Steam");
+    let steamapps = steam_root.join("steamapps");
+    let hashed_dir = steam_root
+        .join("appcache")
+        .join("librarycache")
+        .join("1091500")
+        .join("a1b2c3d4e5f6");
+    fs::create_dir_all(&steamapps).unwrap();
+    fs::create_dir_all(&hashed_dir).unwrap();
+
+    fs::write(
+        steamapps.join("libraryfolders.vdf"),
+        format!(
+            "\"libraryfolders\"\n{{\n  \"0\"\n  {{\n    \"path\" \"{}\"\n  }}\n}}\n",
+            steam_root.to_string_lossy().replace('\\', "\\\\")
+        ),
+    )
+    .unwrap();
+    // Game 1: modern Steam nested hashed librarycache art
+    fs::write(
+        steamapps.join("appmanifest_1091500.acf"),
+        r#""AppState"
+{
+    "appid" "1091500"
+    "name" "Cyberpunk 2077"
+    "StateFlags" "4"
+    "installdir" "Cyberpunk 2077"
+}"#,
+    )
+    .unwrap();
+    fs::write(hashed_dir.join("library_600x900_2x.jpg"), b"cover").unwrap();
+    fs::write(hashed_dir.join("header.jpg"), b"header").unwrap();
+    fs::write(hashed_dir.join("library_hero.jpg"), b"hero").unwrap();
+    fs::write(hashed_dir.join("logo.png"), b"logo").unwrap();
+
+    // Game 2: Steam game with NO local cache files -> should fall back to Steam CDN URLs
+    fs::write(
+        steamapps.join("appmanifest_1245620.acf"),
+        r#""AppState"
+{
+    "appid" "1245620"
+    "name" "ELDEN RING"
+    "StateFlags" "4"
+    "installdir" "ELDEN RING"
+}"#,
+    )
+    .unwrap();
+
+    let candidates = scan_steam_root(&steam_root);
+    assert_eq!(candidates.len(), 2);
+
+    let db = CatalogDb::open_in_memory().unwrap();
+    merge_candidates(&db, &candidates).unwrap();
+
+    let games = db
+        .query_games(&megabox_core::model::GameQuery::default())
+        .unwrap();
+    let cards = db.enrich_games_to_cards(games).unwrap();
+    assert_eq!(cards.len(), 2);
+
+    let cp = cards
+        .iter()
+        .find(|c| c.game.id == "windows:cyberpunk-2077")
+        .expect("cyberpunk card");
+    assert!(cp
+        .artwork
+        .cover
+        .as_deref()
+        .unwrap()
+        .ends_with("library_600x900_2x.jpg"));
+    assert!(cp
+        .artwork
+        .header
+        .as_deref()
+        .unwrap()
+        .ends_with("header.jpg"));
+    assert!(cp
+        .artwork
+        .hero
+        .as_deref()
+        .unwrap()
+        .ends_with("library_hero.jpg"));
+    assert!(cp.artwork.logo.as_deref().unwrap().ends_with("logo.png"));
+
+    let er = cards
+        .iter()
+        .find(|c| c.game.id == "windows:elden-ring")
+        .expect("elden ring card");
+    assert_eq!(
+        er.artwork.cover.as_deref(),
+        Some("https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1245620/library_600x900.jpg")
+    );
+    assert_eq!(
+        er.artwork.header.as_deref(),
+        Some(
+            "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1245620/header.jpg"
+        )
+    );
+    assert_eq!(
+        er.artwork.hero.as_deref(),
+        Some("https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1245620/library_hero.jpg")
+    );
+    assert_eq!(
+        er.artwork.logo.as_deref(),
+        Some("https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1245620/logo.png")
+    );
+}
+
+#[test]
 fn xbox_and_standalone_importers_discover_games_and_skip_uninstallers() {
     let tmp = tempdir().unwrap();
 

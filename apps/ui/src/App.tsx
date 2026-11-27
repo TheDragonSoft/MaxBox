@@ -1,18 +1,29 @@
-import { useEffect } from "react";
-import { Gamepad2, Lock, Menu, Search, Sliders } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Gamepad2, Lock, Menu, Plus, Search, Sliders } from "lucide-react";
+import type { ControllerFamily, InputAction } from "./bindings";
+import { AddCustomGameModal } from "./components/AddCustomGameModal";
 import { GlyphPrompt } from "./components/GlyphIcon";
 import { KioskPinModal } from "./components/KioskPinModal";
 import { LeftMainMenu } from "./components/LeftMainMenu";
 import { OnScreenKeyboard } from "./components/OnScreenKeyboard";
 import { RightQuickAccess } from "./components/RightQuickAccess";
+import {
+  activateFocusedElement,
+  ensureScopeFocus,
+  moveSpatialFocus,
+} from "./input/spatialNav";
+import { claimInputAction, useHtml5GamepadPoller } from "./input/useGamepadPoller";
 import { api } from "./ipc/client";
 import { useMegaBoxStore } from "./store/useMegaBoxStore";
-import { GameBrowserView } from "./views/GameBrowserView";
 import { GameDetailsView } from "./views/GameDetailsView";
 import { HomeHub } from "./views/HomeHub";
+import { LibraryView } from "./views/LibraryView";
 import { OnboardingWizard } from "./views/OnboardingWizard";
-import { PlatformWheelView } from "./views/PlatformWheelView";
 import { SettingsView } from "./views/SettingsView";
+
+function formatClock(): string {
+  return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
 
 export function App() {
   const init = useMegaBoxStore((s) => s.init);
@@ -21,180 +32,252 @@ export function App() {
   const activeTab = useMegaBoxStore((s) => s.activeTab);
   const showDetails = useMegaBoxStore((s) => s.showDetails);
   const showSettings = useMegaBoxStore((s) => s.showSettings);
+  const showAddGame = useMegaBoxStore((s) => s.showAddGame);
   const showOsk = useMegaBoxStore((s) => s.showOsk);
   const showOnboarding = useMegaBoxStore((s) => s.showOnboarding);
+  const showLeftMenu = useMegaBoxStore((s) => s.showLeftMenu);
+  const showQuickAccess = useMegaBoxStore((s) => s.showQuickAccess);
   const pinModal = useMegaBoxStore((s) => s.pinModal);
   const searchQuery = useMegaBoxStore((s) => s.searchQuery);
   const sessionState = useMegaBoxStore((s) => s.sessionState);
+  const connectedControllerName = useMegaBoxStore((s) => s.connectedControllerName);
   const toast = useMegaBoxStore((s) => s.toast);
 
   const setTab = useMegaBoxStore((s) => s.setTab);
   const setShowOsk = useMegaBoxStore((s) => s.setShowOsk);
+  const setShowAddGame = useMegaBoxStore((s) => s.setShowAddGame);
   const setSearchQuery = useMegaBoxStore((s) => s.setSearchQuery);
   const setShowLeftMenu = useMegaBoxStore((s) => s.setShowLeftMenu);
   const setShowQuickAccess = useMegaBoxStore((s) => s.setShowQuickAccess);
   const openPinModal = useMegaBoxStore((s) => s.openPinModal);
   const kioskSetPin = useMegaBoxStore((s) => s.kioskSetPin);
   const kioskUnlock = useMegaBoxStore((s) => s.kioskUnlock);
-  const cycleViewMode = useMegaBoxStore((s) => s.cycleViewMode);
+
+  const [clock, setClock] = useState(formatClock);
 
   useEffect(() => {
     void init();
+    const timer = window.setInterval(() => setClock(formatClock()), 30_000);
+    return () => window.clearInterval(timer);
   }, [init]);
 
-  // Subscribe to native Rust gamepad & launch session events
+  // Unified 10-foot action dispatcher shared by Rust XInput, HTML5 Gamepad API, and Keyboard
+  const dispatchInputAction = useCallback((action: InputAction, family: ControllerFamily) => {
+    const store = useMegaBoxStore.getState();
+    store.setGlyphFamily(family);
+
+    switch (action) {
+      case "up":
+      case "down":
+      case "left":
+      case "right":
+        moveSpatialFocus(action);
+        break;
+      case "confirm":
+        activateFocusedElement();
+        break;
+      case "back":
+        if (store.pinModal) store.openPinModal(null);
+        else if (store.showOsk) store.setShowOsk(false);
+        else if (store.showAddGame) store.setShowAddGame(false);
+        else if (store.showQuickAccess) store.setShowQuickAccess(false);
+        else if (store.showLeftMenu) store.setShowLeftMenu(false);
+        else if (store.showSettings) store.closeSettings();
+        else if (store.showDetails) store.closeGameDetails();
+        else if (store.activeTab !== "home") store.setTab("home");
+        break;
+      case "menu":
+        store.setShowLeftMenu(!store.showLeftMenu);
+        break;
+      case "quick_access":
+        store.setShowQuickAccess(!store.showQuickAccess);
+        break;
+      case "view_switch":
+        store.setShowOsk(!store.showOsk);
+        break;
+      case "favorite":
+        if (store.selectedGameId && !store.showAddGame && !store.showSettings) {
+          void store.toggleFavorite(store.selectedGameId);
+        }
+        break;
+      case "page_prev":
+        if (store.showDetails || store.showAddGame || store.showSettings || store.showOsk) break;
+        if (store.activeTab === "library") {
+          void store.cycleLibraryTab(-1);
+        } else {
+          store.setTab("library");
+        }
+        break;
+      case "page_next":
+        if (store.showDetails || store.showAddGame || store.showSettings || store.showOsk) break;
+        if (store.activeTab === "library") {
+          void store.cycleLibraryTab(1);
+        } else {
+          store.setTab("library");
+        }
+        break;
+      case "guide_chord":
+        store.setShowLeftMenu(true);
+        break;
+    }
+  }, []);
+
+  // Layer 1: HTML5 Gamepad API 60fps poller (works natively in Windows WebView2 & browsers)
+  useHtml5GamepadPoller(
+    sessionState.status !== "running",
+    dispatchInputAction,
+    useCallback((family: ControllerFamily, name: string) => {
+      useMegaBoxStore.getState().setGlyphFamily(family, name);
+    }, []),
+  );
+
+  // Layer 2: Rust native XInput gamepad events + launch session state
   useEffect(() => {
     let unlistenGamepad: (() => void) | null = null;
     let unlistenSession: (() => void) | null = null;
 
-    void api.onGamepadEvent((ev) => {
-      const store = useMegaBoxStore.getState();
-      if (ev.kind === "controller_changed") {
-        store.setGlyphFamily(ev.family);
-        return;
-      }
-      if (ev.kind === "right_stick") {
-        store.setGlyphFamily(ev.family);
-        store.pushRightStick(ev.dx ?? 0, ev.dy ?? 0);
-        return;
-      }
-      store.setGlyphFamily(ev.family);
-      switch (ev.action) {
-        case "up":
-        case "left":
-          void store.moveSelection(-1);
-          break;
-        case "down":
-        case "right":
-          void store.moveSelection(1);
-          break;
-        case "view_switch":
-          store.cycleViewMode();
-          break;
-        case "favorite":
-          if (store.selectedGameId) void store.toggleFavorite(store.selectedGameId);
-          break;
-        case "menu":
-          store.setShowLeftMenu(!store.showLeftMenu);
-          break;
-        case "quick_access":
-          store.setShowQuickAccess(!store.showQuickAccess);
-          break;
-        case "page_prev":
-          void store.jumpToLetter(-1);
-          break;
-        case "page_next":
-          void store.jumpToLetter(1);
-          break;
-        case "confirm":
-          if (store.showDetails && store.selectedGameId) {
-            void store.launchGame(
-              store.selectedGameId,
-              store.selectedGameDetails?.game.default_target_id ?? null,
-            );
-          } else if (store.selectedGameId) {
-            void store.openGameDetails(store.selectedGameId);
+    void api
+      .onGamepadEvent((ev) => {
+        const store = useMegaBoxStore.getState();
+        if (ev.kind === "controller_changed") {
+          store.setGlyphFamily(ev.family, ev.name);
+          return;
+        }
+        if (ev.kind === "action") {
+          if (claimInputAction(ev.action)) {
+            dispatchInputAction(ev.action, ev.family);
           }
-          break;
-        case "back":
-          if (store.pinModal) store.openPinModal(null);
-          else if (store.showOsk) store.setShowOsk(false);
-          else if (store.showQuickAccess) store.setShowQuickAccess(false);
-          else if (store.showLeftMenu) store.setShowLeftMenu(false);
-          else if (store.showSettings) store.closeSettings();
-          else if (store.showDetails) store.closeGameDetails();
-          break;
-      }
-    }).then((fn) => {
-      unlistenGamepad = fn;
-    });
+        }
+      })
+      .then((fn) => {
+        unlistenGamepad = fn;
+      });
 
-    void api.onSessionState((ev) => {
-      useMegaBoxStore.getState().setSessionState(ev);
-    }).then((fn) => {
-      unlistenSession = fn;
-    });
+    void api
+      .onSessionState((ev) => {
+        useMegaBoxStore.getState().setSessionState(ev);
+      })
+      .then((fn) => {
+        unlistenSession = fn;
+      });
 
     return () => {
       unlistenGamepad?.();
       unlistenSession?.();
     };
-  }, []);
+  }, [dispatchInputAction]);
 
-  // Global keyboard navigation + dynamic glyph fallback
+  // Layer 3: Keyboard 10-foot navigation
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      const inInput = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA");
+      const inTextInput =
+        target &&
+        ((target.tagName === "INPUT" && (target as HTMLInputElement).type !== "range") ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT");
+
       const store = useMegaBoxStore.getState();
       if (store.glyphFamily !== "keyboard_mouse") {
         store.setGlyphFamily("keyboard_mouse");
       }
-      if (inInput) return;
 
-      if (e.key === "ArrowDown" || e.key === "ArrowRight") {
+      if (e.key === "Escape") {
         e.preventDefault();
-        void store.moveSelection(1);
-      } else if (e.key === "ArrowUp" || e.key === "ArrowLeft") {
+        dispatchInputAction("back", "keyboard_mouse");
+        return;
+      }
+      if (inTextInput) return;
+
+      if (e.key === "ArrowUp") {
         e.preventDefault();
-        void store.moveSelection(-1);
-      } else if (e.key === "v" || e.key === "V") {
-        store.cycleViewMode();
+        moveSpatialFocus("up");
+      } else if (e.key === "ArrowDown") {
+        e.preventDefault();
+        moveSpatialFocus("down");
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        moveSpatialFocus("left");
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        moveSpatialFocus("right");
+      } else if (e.key === "Enter" || e.key === " ") {
+        const active = document.activeElement as HTMLElement | null;
+        if (!active || active === document.body) {
+          e.preventDefault();
+          activateFocusedElement();
+        }
       } else if (e.key === "f" || e.key === "F") {
-        if (store.selectedGameId) void store.toggleFavorite(store.selectedGameId);
+        dispatchInputAction("favorite", "keyboard_mouse");
       } else if (e.key === "q" || e.key === "Q") {
-        store.setShowQuickAccess(!store.showQuickAccess);
+        dispatchInputAction("quick_access", "keyboard_mouse");
       } else if (e.key === "m" || e.key === "M") {
-        store.setShowLeftMenu(!store.showLeftMenu);
+        dispatchInputAction("menu", "keyboard_mouse");
       } else if (e.key === "/") {
         e.preventDefault();
         store.setShowOsk(true);
       } else if (e.key === "[") {
-        void store.jumpToLetter(-1);
+        dispatchInputAction("page_prev", "keyboard_mouse");
       } else if (e.key === "]") {
-        void store.jumpToLetter(1);
-      } else if (e.key === "Escape") {
-        if (store.pinModal) store.openPinModal(null);
-        else if (store.showOsk) store.setShowOsk(false);
-        else if (store.showQuickAccess) store.setShowQuickAccess(false);
-        else if (store.showLeftMenu) store.setShowLeftMenu(false);
-        else if (store.showSettings) store.closeSettings();
-        else if (store.showDetails) store.closeGameDetails();
+        dispatchInputAction("page_next", "keyboard_mouse");
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [dispatchInputAction]);
+
+  // Automatically restore crisp focus whenever the active screen, drawer, or modal changes
+  useEffect(() => {
+    if (loading) return;
+    const raf = window.requestAnimationFrame(() => {
+      ensureScopeFocus(true);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [
+    loading,
+    activeTab,
+    showDetails,
+    showLeftMenu,
+    showQuickAccess,
+    showSettings,
+    showAddGame,
+    showOsk,
+    showOnboarding,
+    pinModal,
+  ]);
 
   if (loading) {
     return (
-      <div className="h-full flex items-center justify-center text-lg font-semibold text-[var(--mb-text-muted)]">
-        Loading MegaBox...
+      <div className="h-full flex items-center justify-center bg-[#0e141b] text-sm font-bold tracking-wider uppercase text-[#8e98a6]">
+        Starting MegaBox...
       </div>
     );
   }
 
   return (
-    <div className="h-full flex flex-col bg-[var(--mb-bg)] text-[var(--mb-text)]">
-      {/* Top 10-Foot Console Header */}
-      <header className="h-16 px-8 border-b border-[var(--mb-border)] flex items-center justify-between bg-black/25 backdrop-blur-md z-20 shrink-0">
+    <div
+      data-focus-scope="main"
+      className="h-full flex flex-col bg-[#0e141b] text-[#f3f5f8]"
+    >
+      {/* Slim Steam Big Picture Top Bar */}
+      <header className="h-14 px-10 flex items-center justify-between bg-[#0e141b]/85 border-b border-white/8 backdrop-blur-md z-30 shrink-0">
         <div className="flex items-center gap-6">
           <button
             type="button"
+            data-focusable="true"
+            data-focus-row="topbar"
             data-testid="open-left-menu-btn"
             onClick={() => setShowLeftMenu(true)}
-            className="inline-flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/10 font-black text-lg cursor-pointer"
+            className="sbp-btn inline-flex items-center gap-2 px-3 py-1.5 bg-[#1b232e] hover:bg-[#263140] text-sm font-extrabold text-white cursor-pointer"
           >
-            <Menu className="w-5 h-5 text-[var(--mb-accent)]" />
-            <Gamepad2 className="w-5 h-5 text-[var(--mb-accent)]" />
+            <Menu className="w-4 h-4 text-[#1a9fff]" />
             <span>MegaBox</span>
           </button>
 
-          <nav className="flex items-center gap-2" aria-label="Primary">
+          <nav className="flex items-center gap-1" aria-label="Primary">
             {(
               [
                 { id: "home", label: "Home" },
-                { id: "platforms", label: "Platforms" },
                 { id: "library", label: "Library" },
               ] as const
             ).map((tab) => {
@@ -203,30 +286,47 @@ export function App() {
                 <button
                   key={tab.id}
                   type="button"
+                  data-focusable="true"
+                  data-focus-row="topbar"
                   data-testid={`nav-tab-${tab.id}`}
                   onClick={() => setTab(tab.id)}
-                  className={`px-4 py-2 rounded-xl text-sm font-bold transition-all cursor-pointer ${
-                    active
-                      ? "bg-[var(--mb-accent-soft)] text-[var(--mb-accent)]"
-                      : "text-[var(--mb-text-muted)] hover:text-[var(--mb-text)] hover:bg-white/5"
+                  className={`sbp-btn relative px-4 py-2 text-sm font-bold transition-colors cursor-pointer ${
+                    active ? "text-white" : "text-[#8e98a6] hover:text-white"
                   }`}
                 >
-                  {tab.label}
+                  <span>{tab.label}</span>
+                  {active && (
+                    <span className="absolute inset-x-3 bottom-0 h-[2.5px] bg-[#1a9fff] rounded-t" />
+                  )}
                 </button>
               );
             })}
           </nav>
+
+          <button
+            type="button"
+            data-focusable="true"
+            data-focus-row="topbar"
+            data-testid="topbar-add-game-btn"
+            onClick={() => setShowAddGame(true)}
+            className="sbp-btn inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#232b36] hover:bg-[#2e3847] text-xs font-bold text-[#d4dce6] hover:text-white cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5 text-[#59bf40]" />
+            <span>Add Game</span>
+          </button>
         </div>
 
         <div className="flex items-center gap-3">
           {bootstrap?.kiosk.locked && (
             <button
               type="button"
+              data-focusable="true"
+              data-focus-row="topbar"
               data-testid="kiosk-locked-badge"
               onClick={() =>
                 openPinModal({ mode: "unlock", reason: "Unlock Kiosk Mode" })
               }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-bold cursor-pointer"
+              className="sbp-btn inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-bold cursor-pointer"
             >
               <Lock className="w-3.5 h-3.5" />
               <span>Kiosk Locked</span>
@@ -235,22 +335,39 @@ export function App() {
 
           <button
             type="button"
+            data-focusable="true"
+            data-focus-row="topbar"
             data-testid="open-osk-btn"
             onClick={() => setShowOsk(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/6 hover:bg-white/12 text-xs font-semibold text-[var(--mb-text-muted)] hover:text-[var(--mb-text)] cursor-pointer"
+            className="sbp-btn inline-flex items-center gap-2 px-3.5 py-1.5 bg-[#1b232e] hover:bg-[#263140] text-xs font-semibold text-[#b8c2ce] hover:text-white min-w-[180px] cursor-pointer"
           >
-            <Search className="w-4 h-4 text-[var(--mb-accent)]" />
-            <span>{searchQuery || "Search Library..."}</span>
+            <Search className="w-3.5 h-3.5 text-[#66c0f4]" />
+            <span className="truncate">{searchQuery || "Search..."}</span>
           </button>
+
+          {connectedControllerName && (
+            <span
+              data-testid="controller-connected-badge"
+              title={connectedControllerName}
+              className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[3px] bg-emerald-500/15 text-emerald-300 text-[11px] font-bold"
+            >
+              <Gamepad2 className="w-3.5 h-3.5" />
+              <span>Controller Ready</span>
+            </span>
+          )}
+
+          <span className="text-xs font-bold text-[#b8c2ce] tabular-nums px-1">{clock}</span>
 
           <button
             type="button"
+            data-focusable="true"
+            data-focus-row="topbar"
             data-testid="open-quick-access-btn"
             onClick={() => setShowQuickAccess(true)}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/8 hover:bg-white/15 text-xs font-semibold cursor-pointer"
+            className="sbp-btn inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#1b232e] hover:bg-[#263140] text-xs font-bold text-white cursor-pointer"
           >
-            <Sliders className="w-4 h-4 text-[var(--mb-accent)]" />
-            <span>Quick Access</span>
+            <Sliders className="w-3.5 h-3.5 text-[#66c0f4]" />
+            <span>•••</span>
           </button>
         </div>
       </header>
@@ -259,53 +376,61 @@ export function App() {
       {sessionState.status === "running" && (
         <div
           data-testid="session-running-banner"
-          className="bg-emerald-500/20 border-b border-emerald-400/40 px-8 py-2 text-xs font-semibold text-emerald-200 flex items-center justify-between"
+          className="bg-[#59bf40]/20 border-b border-[#59bf40]/40 px-10 py-1.5 text-xs font-bold text-[#c7f9bb] flex items-center justify-between shrink-0"
         >
           <span>
-            Game running ({sessionState.game_id}) — Video Snaps, 3D Box rendering &amp; UI gamepad
-            polling suspended.
+            Playing {sessionState.game_id} — MegaBox controller input paused while in-game.
           </span>
         </div>
       )}
 
-      {/* Main Content Stage */}
+      {/* Main Steam Big Picture Stage */}
       <main className="flex-1 min-h-0 overflow-hidden">
         {showDetails ? (
           <GameDetailsView />
         ) : activeTab === "home" ? (
           <HomeHub />
-        ) : activeTab === "platforms" ? (
-          <PlatformWheelView />
         ) : (
-          <GameBrowserView />
+          <LibraryView />
         )}
       </main>
 
-      {/* Bottom Controller Legend Bar */}
-      <footer className="h-11 px-8 border-t border-[var(--mb-border)] bg-black/30 flex items-center justify-between z-20 shrink-0">
-        <div className="flex items-center gap-2">
+      {/* Authentic SteamOS Bottom Legend Bar */}
+      <footer className="h-10 px-10 border-t border-white/8 bg-[#090d12]/95 flex items-center justify-between z-30 shrink-0">
+        <div className="flex items-center gap-3">
           <GlyphPrompt button="menu" label="Menu" onClick={() => setShowLeftMenu(true)} />
-          <GlyphPrompt button="view_switch" label="Switch View" onClick={cycleViewMode} />
+          <GlyphPrompt button="confirm" label="Select" onClick={() => activateFocusedElement()} />
+          <GlyphPrompt
+            button="back"
+            label="Back"
+            onClick={() => dispatchInputAction("back", "keyboard_mouse")}
+          />
+          <GlyphPrompt
+            button="view_switch"
+            label="Search"
+            onClick={() => setShowOsk(true)}
+          />
           <GlyphPrompt
             button="quick_access"
             label="Quick Access"
             onClick={() => setShowQuickAccess(true)}
           />
         </div>
-        <div className="text-xs text-[var(--mb-text-muted)]">
+        <div className="text-xs text-[#7c8796]">
           {toast ? (
-            <span data-testid="toast-message" className="text-[var(--mb-accent)] font-semibold">
+            <span data-testid="toast-message" className="text-[#66c0f4] font-bold">
               {toast}
             </span>
           ) : (
-            <span>MegaBox v{bootstrap?.version ?? "0.1.0"}</span>
+            <span>MegaBox v{bootstrap?.version ?? "0.3.0"}</span>
           )}
         </div>
       </footer>
 
-      {/* Slide-overs & Modals */}
+      {/* SteamOS Slide-overs & Modals */}
       <LeftMainMenu />
       <RightQuickAccess />
+      <AddCustomGameModal />
       {showSettings && <SettingsView />}
       {showOnboarding && <OnboardingWizard />}
       {showOsk && (

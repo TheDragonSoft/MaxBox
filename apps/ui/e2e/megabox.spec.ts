@@ -4,50 +4,61 @@ const shotDir =
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
     ?.MEGABOX_SCREENSHOT_DIR ?? "";
 
-test("full 10-foot MegaBox user flow: Home, Platforms, Wheel/Cover/List, Details Versions, OSK, Themes, Kiosk PIN & Power", async ({
+test("pure Steam Big Picture user flow: Home Hero & Posters, Spatial Nav, Library Tabs, Add Custom Game, Details & Kiosk PIN", async ({
   page,
 }) => {
   await page.goto("/");
   await expect(page.getByTestId("home-hub-view")).toBeVisible();
-  if (shotDir) await page.screenshot({ path: `${shotDir}/01-home-hub.png` });
+  await expect(page.getByTestId("home-spotlight-title")).toContainText("The Witcher 3: Wild Hunt");
+  // Confirm real artwork img renders on the lead Home card
+  const leadCard = page.getByTestId("home-lead-card-windows:the-witcher-3-wild-hunt");
+  await expect(leadCard.locator("img")).toBeVisible();
+  if (shotDir) await page.screenshot({ path: `${shotDir}/01-steam-home.png` });
 
-  // Navigate to Platforms -> Super Nintendo
-  await page.getByTestId("nav-tab-platforms").click();
-  await expect(page.getByTestId("platform-wheel-view")).toBeVisible();
-  await page.getByTestId("platform-card-snes").click();
-  await expect(page.getByTestId("game-browser-view")).toBeVisible();
-  await expect(page.getByTestId("view-mode-wheel")).toBeVisible();
-  if (shotDir) await page.screenshot({ path: `${shotDir}/02-bigbox-wheel-3d.png` });
+  // Verify 10-foot keyboard/D-pad spatial focus moves smoothly across Recent Games shelf
+  await leadCard.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByTestId("home-spotlight-title")).toContainText("Hades");
 
-  // Verify instant view switching
-  await page.getByTestId("view-switch-cover_wall").click();
-  await expect(page.getByTestId("view-mode-cover_wall")).toBeVisible();
-  await page.getByTestId("view-switch-split_list").click();
-  await expect(page.getByTestId("view-mode-split_list")).toBeVisible();
-  await page.getByTestId("view-switch-wheel").click();
-
-  // Open Library All -> OSK Search for "Witcher"
+  // Navigate to Library & verify LB/RB category tabs
   await page.getByTestId("nav-tab-library").click();
+  await expect(page.getByTestId("library-view")).toBeVisible();
+  await expect(page.getByTestId("library-poster-grid")).toBeVisible();
+  if (shotDir) await page.screenshot({ path: `${shotDir}/02-steam-library.png` });
+
+  // Switch to Custom / Non-Steam tab via tab bar
+  await page.getByTestId("library-tab-custom").click();
+  await expect(page.getByTestId("game-card-windows:celeste")).toBeVisible();
+
+  // Switch back to All Games and search via 10-foot OSK
+  await page.getByTestId("library-tab-all").click();
   await page.getByTestId("open-osk-btn").click();
   await expect(page.getByTestId("osk-modal")).toBeVisible();
   await page.getByTestId("osk-modal").locator("input").fill("Witcher");
   await page.getByTestId("osk-modal").getByRole("button", { name: "Done" }).click();
 
-  // Open The Witcher 3 details and switch Steam <-> GOG target version
-  await page.getByTestId("game-row-windows:the-witcher-3-wild-hunt").click();
+  // Open The Witcher 3 details, verify Steam Green PLAY + Hero art + Steam <-> GOG version switcher
+  await page.getByTestId("game-card-windows:the-witcher-3-wild-hunt").click();
   await expect(page.getByTestId("game-details-view")).toBeVisible();
+  await expect(page.getByTestId("details-play-btn")).toBeVisible();
   await page.getByTestId("target-btn-gog:1207664643").click();
-  await expect(page.getByTestId("toast-message")).toContainText("Default playable version updated");
-  if (shotDir) await page.screenshot({ path: `${shotDir}/03-game-details-versions.png` });
+  await expect(page.getByTestId("toast-message")).toContainText("Default launch version updated");
+  if (shotDir) await page.screenshot({ path: `${shotDir}/03-steam-details.png` });
 
-  // Open Quick Access: switch theme to Neon Arcade, test 2-step Power Menu, and set Kiosk PIN Lock
+  // Open Add Custom Game modal, capture screenshot, and add a custom PC game
+  await page.getByTestId("topbar-add-game-btn").click();
+  await expect(page.getByTestId("add-custom-game-modal")).toBeVisible();
+  await page.getByTestId("add-game-browse-btn").click();
+  await expect(page.getByTestId("add-game-title-input")).toHaveValue("hollow knight");
+  await page.getByTestId("add-game-title-input").fill("Hollow Knight");
+  if (shotDir) await page.screenshot({ path: `${shotDir}/04-add-custom-game.png` });
+  await page.getByTestId("add-game-submit-btn").click();
+  await expect(page.getByTestId("toast-message")).toContainText('Added "Hollow Knight" to Library');
+  await expect(page.getByTestId("details-play-btn")).toBeVisible();
+
+  // Open Quick Access: verify 2-step Power Menu & Kiosk PIN lock
   await page.getByTestId("open-quick-access-btn").click();
   await expect(page.getByTestId("right-quick-access")).toBeVisible();
-  await page.getByTestId("theme-btn-neon-arcade").click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme-id", "neon-arcade");
-  if (shotDir) await page.screenshot({ path: `${shotDir}/04-neon-arcade-quick-access.png` });
-
-  // 2-step power confirmation prompt appears before dispatching
   await page.getByTestId("power-btn-sleep").click();
   await expect(page.getByTestId("power-confirm-box")).toBeVisible();
   await page.getByTestId("power-confirm-box").getByRole("button", { name: "Cancel" }).click();

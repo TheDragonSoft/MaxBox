@@ -1,6 +1,7 @@
 import {
   commands,
   events,
+  type AddCustomGameRequest_Deserialize,
   type AppConfig_Deserialize,
   type AppConfig_Serialize,
   type BootstrapSnapshot_Serialize,
@@ -9,6 +10,8 @@ import {
   type DetectedStorefronts,
   type EmulatorProfile_Deserialize,
   type EmulatorProfile_Serialize,
+  type GameArtwork_Serialize,
+  type GameCard_Serialize,
   type GameDetails_Serialize,
   type GameMetadataPatch_Deserialize,
   type GameQuery_Deserialize,
@@ -16,15 +19,16 @@ import {
   type GamepadEvent,
   type ImportReport,
   type KioskStatus,
+  type MediaAssetKind,
   type MonitorInfo,
   type PowerAction,
   type ScraperProviderInfo,
   type SecretKey,
   type SessionStateEvent_Serialize,
-  type ThemeManifest,
   type UpdateCheckResult_Serialize,
   type VolumeState,
 } from "../bindings";
+import { makeMockHeader, makeMockHero, makeMockLogo, makeMockPoster, type MockArtSpec } from "./mockArt";
 
 export function isTauriRuntime(): boolean {
   if (import.meta.env.VITE_MOCK_MODE === "1") return false;
@@ -42,12 +46,15 @@ export function resolveMediaUrl(rawPath: string | null | undefined): string | nu
   ) {
     return rawPath;
   }
-  const normalized = rawPath.replace(/\\/g, "/");
+  const normalized = rawPath.replace(/\\/g, "/").replace(/^\/+/, "");
   const encoded = normalized
     .split("/")
     .map((seg) => encodeURIComponent(seg))
     .join("/");
-  return `http://megabox-media.localhost/${encoded}`;
+  const isWin = typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent);
+  return isWin
+    ? `http://megabox-media.localhost/${encoded}`
+    : `megabox-media://localhost/${encoded}`;
 }
 
 export interface MegaBoxApi {
@@ -57,7 +64,11 @@ export interface MegaBoxApi {
   kioskSetPin(pin: string): Promise<KioskStatus>;
   kioskUnlock(pin: string): Promise<KioskStatus>;
   kioskLock(): Promise<KioskStatus>;
-  queryGames(query: GameQuery_Deserialize): Promise<Game_Serialize[]>;
+  queryGames(query: GameQuery_Deserialize): Promise<GameCard_Serialize[]>;
+  addCustomGame(req: AddCustomGameRequest_Deserialize): Promise<GameDetails_Serialize>;
+  setGameArtwork(gameId: string, kind: MediaAssetKind, sourcePath: string): Promise<GameDetails_Serialize>;
+  removeGame(gameId: string): Promise<boolean>;
+  pickFile(kind: "executable" | "image" | "rom" | "folder"): Promise<string | null>;
   getGameDetails(gameId: string): Promise<GameDetails_Serialize | null>;
   updateGameMetadata(gameId: string, patch: GameMetadataPatch_Deserialize): Promise<Game_Serialize>;
   setGameFavorite(gameId: string, favorite: boolean): Promise<void>;
@@ -65,7 +76,7 @@ export interface MegaBoxApi {
   setDefaultTarget(gameId: string, targetId: string): Promise<void>;
   listCollections(): Promise<Collection_Serialize[]>;
   saveCollection(col: Collection_Deserialize): Promise<Collection_Serialize>;
-  queryCollectionGames(collectionId: string, includeHidden: boolean): Promise<Game_Serialize[]>;
+  queryCollectionGames(collectionId: string, includeHidden: boolean): Promise<GameCard_Serialize[]>;
   detectStorefronts(): Promise<DetectedStorefronts>;
   scanLibrary(): Promise<ImportReport>;
   listEmulators(): Promise<EmulatorProfile_Serialize[]>;
@@ -84,83 +95,86 @@ export interface MegaBoxApi {
   onSessionState(cb: (ev: SessionStateEvent_Serialize) => void): Promise<() => void>;
 }
 
-const BUILT_IN_THEMES: ThemeManifest[] = [
-  {
-    id: "steam-dark",
-    name: "Steam Dark",
-    description: "Crisp Steam Big Picture slate with electric blue focus rings.",
-    built_in: true,
-    tokens: {
-      "--mb-bg": "#0b111c",
-      "--mb-surface": "#141d2e",
-      "--mb-surface-elevated": "#1c283d",
-      "--mb-accent": "#38bdf8",
-      "--mb-accent-soft": "rgba(56, 189, 248, 0.22)",
-      "--mb-text": "#f1f5f9",
-      "--mb-text-muted": "#94a3b8",
-      "--mb-border": "rgba(148, 163, 184, 0.18)",
-      "--mb-glow": "0 0 28px rgba(56, 189, 248, 0.45)",
-    },
-    layout: {
-      wheel_curve: "subtle",
-      card_radius_px: 12,
-      blur_strength_px: 18,
-      show_video_backdrop: true,
-    },
+const MOCK_ART_SPECS: Record<string, MockArtSpec> = {
+  "windows:the-witcher-3-wild-hunt": {
+    title: "THE WITCHER 3",
+    tagline: "WILD HUNT · RPG",
+    c1: "#2a161b",
+    c2: "#0f151d",
+    accent: "#e25845",
   },
-  {
-    id: "neon-arcade",
-    name: "Neon Arcade",
-    description: "Obsidian cabinet contrast with cyan & magenta Big Box wheel curvature.",
-    built_in: true,
-    tokens: {
-      "--mb-bg": "#090612",
-      "--mb-surface": "#150e26",
-      "--mb-surface-elevated": "#21163a",
-      "--mb-accent": "#f43f5e",
-      "--mb-accent-soft": "rgba(244, 63, 94, 0.25)",
-      "--mb-text": "#fafafa",
-      "--mb-text-muted": "#c4b5fd",
-      "--mb-border": "rgba(34, 211, 238, 0.28)",
-      "--mb-glow": "0 0 32px rgba(244, 63, 94, 0.55)",
-    },
-    layout: {
-      wheel_curve: "arcade",
-      card_radius_px: 16,
-      blur_strength_px: 12,
-      show_video_backdrop: true,
-    },
+  "windows:hades": {
+    title: "HADES",
+    tagline: "SUPERGIANT · ROGUELIKE",
+    c1: "#3b1318",
+    c2: "#12101a",
+    accent: "#f59e0b",
   },
-  {
-    id: "clean-glass",
-    name: "Clean Glass",
-    description: "Minimal frosted glass panels letting hero artwork & video snaps shine.",
-    built_in: true,
-    tokens: {
-      "--mb-bg": "#0f1419",
-      "--mb-surface": "rgba(22, 28, 36, 0.72)",
-      "--mb-surface-elevated": "rgba(36, 46, 58, 0.82)",
-      "--mb-accent": "#34d399",
-      "--mb-accent-soft": "rgba(52, 211, 153, 0.22)",
-      "--mb-text": "#f8fafc",
-      "--mb-text-muted": "#cbd5e1",
-      "--mb-border": "rgba(255, 255, 255, 0.14)",
-      "--mb-glow": "0 0 24px rgba(52, 211, 153, 0.40)",
-    },
-    layout: {
-      wheel_curve: "flat",
-      card_radius_px: 18,
-      blur_strength_px: 26,
-      show_video_backdrop: true,
-    },
+  "windows:celeste": {
+    title: "CELESTE",
+    tagline: "CUSTOM · NON-STEAM",
+    c1: "#1c2848",
+    c2: "#141024",
+    accent: "#60a5fa",
   },
-];
+  "snes:chrono-trigger": {
+    title: "CHRONO TRIGGER",
+    tagline: "SUPER NINTENDO · 1995",
+    c1: "#142e47",
+    c2: "#0d1624",
+    accent: "#38bdf8",
+  },
+  "ps1:final-fantasy-vii": {
+    title: "FINAL FANTASY VII",
+    tagline: "PLAYSTATION · 3-DISC",
+    c1: "#0f2e30",
+    c2: "#0c141c",
+    accent: "#2dd4bf",
+  },
+  "snes:super-mario-kart": {
+    title: "SUPER MARIO KART",
+    tagline: "SUPER NINTENDO · CO-OP",
+    c1: "#3a2210",
+    c2: "#161a24",
+    accent: "#fbbf24",
+  },
+  "gamecube:metroid-prime": {
+    title: "METROID PRIME",
+    tagline: "GAMECUBE · DOLPHIN",
+    c1: "#2b1636",
+    c2: "#0e1520",
+    accent: "#c084fc",
+  },
+};
+
+function buildMockArtwork(gameId: string, overrides?: Partial<GameArtwork_Serialize>): GameArtwork_Serialize {
+  const spec = MOCK_ART_SPECS[gameId];
+  const base: GameArtwork_Serialize = spec
+    ? {
+        cover: makeMockPoster(spec),
+        header: makeMockHeader(spec),
+        hero: makeMockHero(spec),
+        logo: makeMockLogo(spec),
+        video: null,
+      }
+    : { cover: null, header: null, hero: null, logo: null, video: null };
+  return { ...base, ...overrides };
+}
+
+function slugifyMock(platform: string, title: string): string {
+  const clean = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  return `${clean(platform)}:${clean(title)}`;
+}
 
 function createMockApi(): MegaBoxApi {
   let config: AppConfig_Serialize = {
     media_root: null,
     active_theme: "steam-dark",
-    default_view: "wheel",
+    default_view: "cover_wall",
     target_monitor: "monitor-0",
     launch_on_startup: false,
     guide_chord_enabled: true,
@@ -172,12 +186,13 @@ function createMockApi(): MegaBoxApi {
     xbox_game_roots: [],
     steam_root_override: null,
     video_snaps_enabled: true,
-    box_3d_enabled: true,
+    box_3d_enabled: false,
   };
   let mockPinPlain: string | null = null;
   let volume: VolumeState = { level: 0.78, muted: false, supported: true };
   const secretSet = new Set<SecretKey>();
   const sessionListeners = new Set<(ev: SessionStateEvent_Serialize) => void>();
+  const customArtworkOverrides: Record<string, Partial<GameArtwork_Serialize>> = {};
 
   const platforms: BootstrapSnapshot_Serialize["platforms"] = [
     { id: "windows", name: "Windows PC", box_profile: "tall_pc_box", default_emulator_id: null, rom_dirs: [] },
@@ -213,6 +228,46 @@ function createMockApi(): MegaBoxApi {
       locked_fields: 0,
       created_at: 1764000000,
       updated_at: 1764100000,
+    },
+    {
+      id: "windows:hades",
+      title: "Hades",
+      sort_title: "Hades",
+      platform_id: "windows",
+      release_year: 2020,
+      developer: "Supergiant Games",
+      publisher: "Supergiant Games",
+      description: "Fast-paced rogue-like dungeon crawler escaping the Underworld.",
+      genres: ["Action", "Roguelike"],
+      max_players: 1,
+      favorite: true,
+      hidden: false,
+      playtime_secs: 32400,
+      last_played_at: 1764099000,
+      default_target_id: "epic:minos",
+      locked_fields: 0,
+      created_at: 1764000300,
+      updated_at: 1764099000,
+    },
+    {
+      id: "windows:celeste",
+      title: "Celeste",
+      sort_title: "Celeste",
+      platform_id: "windows",
+      release_year: 2018,
+      developer: "Maddy Makes Games",
+      publisher: "Maddy Makes Games",
+      description: "Hand-crafted precision platformer scaling Celeste Mountain.",
+      genres: ["Platformer", "Indie"],
+      max_players: 1,
+      favorite: true,
+      hidden: false,
+      playtime_secs: 18900,
+      last_played_at: 1764097000,
+      default_target_id: "custom:windows-celeste",
+      locked_fields: 0,
+      created_at: 1764000350,
+      updated_at: 1764097000,
     },
     {
       id: "snes:chrono-trigger",
@@ -253,26 +308,6 @@ function createMockApi(): MegaBoxApi {
       locked_fields: 0,
       created_at: 1764000200,
       updated_at: 1764090000,
-    },
-    {
-      id: "windows:hades",
-      title: "Hades",
-      sort_title: "Hades",
-      platform_id: "windows",
-      release_year: 2020,
-      developer: "Supergiant Games",
-      publisher: "Supergiant Games",
-      description: "Fast-paced rogue-like dungeon crawler escaping the Underworld.",
-      genres: ["Action", "Roguelike"],
-      max_players: 1,
-      favorite: true,
-      hidden: false,
-      playtime_secs: 32400,
-      last_played_at: 1764099000,
-      default_target_id: "epic:minos",
-      locked_fields: 0,
-      created_at: 1764000300,
-      updated_at: 1764099000,
     },
     {
       id: "snes:super-mario-kart",
@@ -359,6 +394,30 @@ function createMockApi(): MegaBoxApi {
         post_exit_cmd: null,
       },
     ],
+    "windows:hades": [
+      {
+        id: "epic:minos",
+        game_id: "windows:hades",
+        source: { kind: "epic", app_name: "Minos", catalog_namespace: "ns1", catalog_item_id: "id1", install_dir: "C:\\Games\\Hades", executable: "Hades.exe" },
+        label: "Epic Games",
+        region: null,
+        installed: true,
+        pre_launch_cmd: null,
+        post_exit_cmd: null,
+      },
+    ],
+    "windows:celeste": [
+      {
+        id: "custom:windows-celeste",
+        game_id: "windows:celeste",
+        source: { kind: "standalone", exe_path: "D:\\Games\\Celeste\\Celeste.exe", args: [], working_dir: "D:\\Games\\Celeste" },
+        label: "Custom / Non-Steam",
+        region: null,
+        installed: true,
+        pre_launch_cmd: null,
+        post_exit_cmd: null,
+      },
+    ],
     "snes:chrono-trigger": [
       {
         id: "rom:snes-chrono-usa",
@@ -394,18 +453,6 @@ function createMockApi(): MegaBoxApi {
         },
         label: "USA · 3-Disc (.m3u)",
         region: "USA",
-        installed: true,
-        pre_launch_cmd: null,
-        post_exit_cmd: null,
-      },
-    ],
-    "windows:hades": [
-      {
-        id: "epic:minos",
-        game_id: "windows:hades",
-        source: { kind: "epic", app_name: "Minos", catalog_namespace: "ns1", catalog_item_id: "id1", install_dir: "C:\\Games\\Hades", executable: "Hades.exe" },
-        label: "Epic Games",
-        region: null,
         installed: true,
         pre_launch_cmd: null,
         post_exit_cmd: null,
@@ -462,10 +509,23 @@ function createMockApi(): MegaBoxApi {
     }
   };
 
+  const toCard = (g: Game_Serialize): GameCard_Serialize => {
+    const plat = platforms.find((p) => p.id === g.platform_id) ?? platforms[0];
+    const targets = targetsByGame[g.id] ?? [];
+    const sourceKinds = Array.from(new Set(targets.map((t) => t.source.kind)));
+    return {
+      game: { ...g },
+      platform_name: plat.name,
+      artwork: buildMockArtwork(g.id, customArtworkOverrides[g.id]),
+      source_kinds: sourceKinds,
+      target_count: targets.length,
+    };
+  };
+
   return {
     async getBootstrap() {
       return {
-        version: "0.1.0",
+        version: "0.3.0",
         target_platform: "browser-dev-mock",
         paths: {
           data_dir: "%LOCALAPPDATA%\\MegaBox",
@@ -477,7 +537,7 @@ function createMockApi(): MegaBoxApi {
         },
         config: { ...config },
         kiosk: { pin_configured: mockPinPlain !== null, locked: config.kiosk_locked },
-        themes: BUILT_IN_THEMES,
+        themes: [],
         platforms,
         collections,
         total_games: games.length,
@@ -522,6 +582,9 @@ function createMockApi(): MegaBoxApi {
           if (!q.include_hidden && g.hidden) return false;
           if (q.platform_id && g.platform_id !== q.platform_id) return false;
           if (q.favorites_only && !g.favorite) return false;
+          const targets = targetsByGame[g.id] ?? [];
+          if (q.installed_only && !targets.some((t) => t.installed)) return false;
+          if (q.source_kind && !targets.some((t) => t.source.kind === q.source_kind)) return false;
           if (search && !`${g.title} ${g.developer ?? ""} ${g.genres.join(" ")}`.toLowerCase().includes(search)) {
             return false;
           }
@@ -534,8 +597,111 @@ function createMockApi(): MegaBoxApi {
           if (q.sort_by === "playtime_desc") {
             return (b.playtime_secs ?? 0) - (a.playtime_secs ?? 0);
           }
+          if (q.sort_by === "recently_added_desc") {
+            return (b.created_at ?? 0) - (a.created_at ?? 0);
+          }
           return a.sort_title.localeCompare(b.sort_title);
-        });
+        })
+        .map(toCard);
+    },
+    async addCustomGame(req) {
+      enforceUnlocked();
+      const title = req.title.trim();
+      if (!title) throw new Error("Game title cannot be blank");
+      const exe = req.exe_or_rom_path.trim();
+      if (!exe) throw new Error("Executable or ROM path cannot be blank");
+      const platformId = req.platform_id.trim() || "windows";
+      const id = slugifyMock(platformId, title);
+      const now = Math.floor(Date.now() / 1000);
+      const targetId = `custom:${id.replace(":", "-")}`;
+
+      const newGame: Game_Serialize = {
+        id,
+        title,
+        sort_title: title.replace(/^the\s+/i, ""),
+        platform_id: platformId,
+        release_year: null,
+        developer: null,
+        publisher: null,
+        description: null,
+        genres: [],
+        max_players: null,
+        favorite: false,
+        hidden: false,
+        playtime_secs: 0,
+        last_played_at: null,
+        default_target_id: targetId,
+        locked_fields: 1,
+        created_at: now,
+        updated_at: now,
+      };
+      const existingIdx = games.findIndex((g) => g.id === id);
+      if (existingIdx >= 0) games[existingIdx] = newGame;
+      else games.unshift(newGame);
+
+      targetsByGame[id] = [
+        {
+          id: targetId,
+          game_id: id,
+          source: req.emulator_id
+            ? {
+                kind: "emulator",
+                emulator_id: req.emulator_id,
+                core_name: req.core_name ?? null,
+                rom_path: exe,
+                disc_paths: [],
+              }
+            : {
+                kind: "standalone",
+                exe_path: exe,
+                args: req.args ?? [],
+                working_dir: req.working_dir ?? null,
+              },
+          label: req.emulator_id ? `Emulator (${req.emulator_id})` : "Custom / Non-Steam",
+          region: null,
+          installed: true,
+          pre_launch_cmd: null,
+          post_exit_cmd: null,
+        },
+      ];
+
+      if (req.cover_path || req.header_path || req.hero_path || req.logo_path) {
+        customArtworkOverrides[id] = {
+          ...(req.cover_path ? { cover: req.cover_path } : {}),
+          ...(req.header_path ? { header: req.header_path } : {}),
+          ...(req.hero_path ? { hero: req.hero_path } : {}),
+          ...(req.logo_path ? { logo: req.logo_path } : {}),
+        };
+      }
+      const details = await this.getGameDetails(id);
+      if (!details) throw new Error("Failed to load added game");
+      return details;
+    },
+    async setGameArtwork(gameId, kind, sourcePath) {
+      enforceUnlocked();
+      const cur = customArtworkOverrides[gameId] ?? {};
+      if (kind === "box_front") cur.cover = sourcePath;
+      else if (kind === "header") cur.header = sourcePath;
+      else if (kind === "hero") cur.hero = sourcePath;
+      else if (kind === "clear_logo") cur.logo = sourcePath;
+      customArtworkOverrides[gameId] = cur;
+      const details = await this.getGameDetails(gameId);
+      if (!details) throw new Error("Game not found");
+      return details;
+    },
+    async removeGame(gameId) {
+      enforceUnlocked();
+      const idx = games.findIndex((g) => g.id === gameId);
+      if (idx < 0) return false;
+      games.splice(idx, 1);
+      delete targetsByGame[gameId];
+      return true;
+    },
+    async pickFile(kind) {
+      if (kind === "executable") return "D:\\Games\\HollowKnight\\hollow_knight.exe";
+      if (kind === "rom") return "D:\\ROMs\\SNES\\Super Metroid (USA).sfc";
+      if (kind === "image") return makeMockPoster({ title: "CUSTOM ART", tagline: "USER COVER", c1: "#1c334a", c2: "#0e141b", accent: "#59bf40" });
+      return "D:\\Games";
     },
     async getGameDetails(gameId) {
       const game = games.find((g) => g.id === gameId);
@@ -545,6 +711,7 @@ function createMockApi(): MegaBoxApi {
         game: { ...game },
         platform_name: plat.name,
         box_profile: plat.box_profile,
+        artwork: buildMockArtwork(game.id, customArtworkOverrides[game.id]),
         targets: targetsByGame[game.id] ?? [],
         media: {},
         collection_ids: [],
@@ -596,16 +763,17 @@ function createMockApi(): MegaBoxApi {
     },
     async queryCollectionGames(collectionId, includeHidden) {
       const visible = games.filter((g) => includeHidden || !g.hidden);
-      if (collectionId === "smart:favorites") return visible.filter((g) => g.favorite);
-      if (collectionId === "smart:couch-coop") return visible.filter((g) => (g.max_players ?? 0) >= 2);
-      if (collectionId === "smart:never-played") return visible.filter((g) => (g.playtime_secs ?? 0) === 0 && !g.last_played_at);
-      return visible;
+      let list = visible;
+      if (collectionId === "smart:favorites") list = visible.filter((g) => g.favorite);
+      else if (collectionId === "smart:couch-coop") list = visible.filter((g) => (g.max_players ?? 0) >= 2);
+      else if (collectionId === "smart:never-played") list = visible.filter((g) => (g.playtime_secs ?? 0) === 0 && !g.last_played_at);
+      return list.map(toCard);
     },
     async detectStorefronts() {
       return { steam_roots: ["C:\\Program Files (x86)\\Steam"], epic_detected: true, gog_detected: true };
     },
     async scanLibrary() {
-      return { games_added: 0, games_updated: games.length, targets_linked: 9, media_linked: 0, warnings: [] };
+      return { games_added: 0, games_updated: games.length, targets_linked: 10, media_linked: 0, warnings: [] };
     },
     async listEmulators() {
       return [...emulators];
@@ -676,7 +844,7 @@ function createMockApi(): MegaBoxApi {
       if (action === "restart" || action === "shutdown") enforceUnlocked();
     },
     async checkForUpdate() {
-      return { current_version: "0.1.0", latest_version: null, update_available: false, release_url: null };
+      return { current_version: "0.3.0", latest_version: null, update_available: false, release_url: null };
     },
     async onGamepadEvent() {
       return () => {};
@@ -699,6 +867,10 @@ function createTauriApi(): MegaBoxApi {
     kioskUnlock: (pin) => commands.kioskUnlock(pin),
     kioskLock: () => commands.kioskLock(),
     queryGames: (query) => commands.queryGames(query),
+    addCustomGame: (req) => commands.addCustomGame(req),
+    setGameArtwork: (gameId, kind, sourcePath) => commands.setGameArtwork(gameId, kind, sourcePath),
+    removeGame: (gameId) => commands.removeGame(gameId),
+    pickFile: (kind) => commands.pickFile(kind),
     getGameDetails: (gameId) => commands.getGameDetails(gameId),
     updateGameMetadata: (gameId, patch) => commands.updateGameMetadata(gameId, patch),
     setGameFavorite: async (gameId, fav) => {

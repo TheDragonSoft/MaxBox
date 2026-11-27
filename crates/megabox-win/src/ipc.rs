@@ -6,7 +6,8 @@ use crate::os::platform as os_platform;
 use crate::os::{MonitorInfo, PowerAction, VolumeState};
 use crate::themes::{load_all_themes, ThemeManifest};
 use crate::updater::{check_github_release, UpdateCheckResult};
-use megabox_core::config::{AppConfig, AppPaths};
+use chrono::Utc;
+use megabox_core::config::{resolve_media_dir, sanitize_path_segment, AppConfig, AppPaths};
 use megabox_core::db::CatalogDb;
 use megabox_core::emulators::rom_scanner::scan_rom_directory;
 use megabox_core::importers::{
@@ -20,11 +21,13 @@ use megabox_core::importers::{
 };
 use megabox_core::kiosk::{hash_pin, require_unlocked, verify_pin, KioskAction, KioskStatus};
 use megabox_core::model::{
-    Collection, EmulatorProfile, Game, GameDetails, GameMetadataPatch, GameQuery, Platform,
+    compute_sort_title, Collection, EmulatorProfile, FieldLockMask, Game, GameCard, GameDetails,
+    GameMetadataPatch, GameQuery, LaunchSource, LaunchTarget, MediaAsset, MediaAssetKind, Platform,
 };
 use megabox_core::scrapers::local_media::index_local_media_root;
 use megabox_core::scrapers::{list_provider_statuses, ScraperProviderInfo};
 use megabox_core::secrets::{SecretKey, SecretStore};
+use megabox_core::slugify_id;
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::path::PathBuf;
@@ -44,21 +47,39 @@ pub struct AppState {
 }
 
 impl AppState {
-    pub fn allowed_media_roots(&self) -> Vec<PathBuf> {
-        let mut roots = Vec::new();
-        if let Ok(cfg) = self.config.read() {
-            roots.push(cfg.effective_media_root(&self.paths));
-            if let Some(ref steam_override) = cfg.steam_root_override {
-                roots.push(
-                    PathBuf::from(steam_override)
-                        .join("appcache")
-                        .join("librarycache"),
-                );
+    fn discovered_steam_roots(&self, cfg: &AppConfig) -> Vec<PathBuf> {
+        let mut roots: Vec<PathBuf> = Vec::new();
+        if let Some(ref custom) = cfg.steam_root_override {
+            let p = PathBuf::from(custom);
+            if !roots.contains(&p) {
+                roots.push(p);
+            }
+        }
+        if let Some(reg_path) = os_platform::detect_steam_path_from_registry() {
+            let p = PathBuf::from(reg_path);
+            if !roots.contains(&p) {
+                roots.push(p);
             }
         }
         for sr in default_steam_roots() {
+            if !roots.contains(&sr) {
+                roots.push(sr);
+            }
+        }
+        roots
+    }
+
+    pub fn allowed_media_roots(&self) -> Vec<PathBuf> {
+        let mut roots = Vec::new();
+        let steam_roots = if let Ok(cfg) = self.config.read() {
+            roots.push(cfg.effective_media_root(&self.paths));
+            self.discovered_steam_roots(&cfg)
+        } else {
+            default_steam_roots()
+        };
+        for sr in steam_roots {
             let cache = sr.join("appcache").join("librarycache");
-            if cache.is_dir() {
+            if cache.is_dir() && !roots.contains(&cache) {
                 roots.push(cache);
             }
         }
@@ -224,16 +245,283 @@ pub fn kiosk_lock(state: State<'_, AppState>) -> Result<KioskStatus, String> {
     })
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+pub struct AddCustomGameRequest {
+    pub title: String,
+    pub platform_id: String,
+    pub exe_or_rom_path: String,
+    pub args: Vec<String>,
+    pub working_dir: Option<String>,
+    pub emulator_id: Option<String>,
+    pub core_name: Option<String>,
+    pub cover_path: Option<String>,
+    pub header_path: Option<String>,
+    pub hero_path: Option<String>,
+    pub logo_path: Option<String>,
+}
+
+fn copy_artwork_into_media_root(
+    media_root: &std::path::Path,
+    platform_name: &str,
+    game_id: &str,
+    kind: MediaAssetKind,
+    source_path: &str,
+) -> Result<String, String> {
+    let trimmed = source_path.trim();
+    if trimmed.is_empty() {
+        return Err("Artwork file path cannot be empty".to_owned());
+    }
+    let src = std::path::Path::new(trimmed);
+    if !src.is_file() {
+        return Err(format!("Artwork file not found: {trimmed}"));
+    }
+    let ext = src
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.to_ascii_lowercase())
+        .unwrap_or_default();
+    let allowed = matches!(
+        ext.as_str(),
+        "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp"
+    );
+    if !allowed {
+        return Err(format!("Unsupported artwork image format: .{ext}"));
+    }
+    let dest_dir = resolve_media_dir(media_root, platform_name, kind);
+    std::fs::create_dir_all(&dest_dir).map_err(|e| format!("Failed creating media dir: {e}"))?;
+    let stem = sanitize_path_segment(game_id);
+    let dest_path = dest_dir.join(format!("{stem}.{ext}"));
+    std::fs::copy(src, &dest_path).map_err(|e| format!("Failed copying artwork: {e}"))?;
+    Ok(dest_path.to_string_lossy().into_owned())
+}
+
 // ---------- Catalog & Collections ----------
 
 #[tauri::command]
 #[specta::specta]
-pub fn query_games(state: State<'_, AppState>, mut query: GameQuery) -> Result<Vec<Game>, String> {
+pub fn query_games(
+    state: State<'_, AppState>,
+    mut query: GameQuery,
+) -> Result<Vec<GameCard>, String> {
     if query.include_hidden && state.is_kiosk_locked() {
         query.include_hidden = false;
     }
     let db = state.db.lock().map_err(|e| e.to_string())?;
-    db.query_games(&query).map_err(|e| e.to_string())
+    let games = db.query_games(&query).map_err(|e| e.to_string())?;
+    db.enrich_games_to_cards(games).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn add_custom_game(
+    state: State<'_, AppState>,
+    req: AddCustomGameRequest,
+) -> Result<GameDetails, String> {
+    state.enforce_unlocked(KioskAction::EditGame)?;
+    let title = req.title.trim();
+    if title.is_empty() {
+        return Err("Game title cannot be blank".to_owned());
+    }
+    let exe_or_rom = req.exe_or_rom_path.trim();
+    if exe_or_rom.is_empty() {
+        return Err("Executable or ROM path cannot be blank".to_owned());
+    }
+    let platform_id = if req.platform_id.trim().is_empty() {
+        "windows".to_owned()
+    } else {
+        req.platform_id.trim().to_owned()
+    };
+
+    let now = Utc::now().timestamp();
+    let game_id = slugify_id(&platform_id, title);
+    let working_dir = req
+        .working_dir
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .or_else(|| {
+            std::path::Path::new(exe_or_rom)
+                .parent()
+                .map(|p| p.to_string_lossy().into_owned())
+                .filter(|s| !s.is_empty())
+        });
+
+    let (source, target_label) = if let Some(ref emu_id) = req
+        .emulator_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        (
+            LaunchSource::Emulator {
+                emulator_id: (*emu_id).to_owned(),
+                core_name: req
+                    .core_name
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned),
+                rom_path: exe_or_rom.to_owned(),
+                disc_paths: Vec::new(),
+            },
+            format!("Emulator ({emu_id})"),
+        )
+    } else {
+        (
+            LaunchSource::Standalone {
+                exe_path: exe_or_rom.to_owned(),
+                args: req.args.clone(),
+                working_dir,
+            },
+            "Custom / Non-Steam".to_owned(),
+        )
+    };
+
+    let target_id = format!("custom:{}", sanitize_path_segment(&game_id));
+    let media_root = state
+        .config
+        .read()
+        .map_err(|e| e.to_string())?
+        .effective_media_root(&state.paths);
+
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    let platform_name = db
+        .list_platforms()
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .find(|p| p.id == platform_id)
+        .map(|p| p.name)
+        .unwrap_or_else(|| "Windows PC".to_owned());
+
+    let existing = db.get_game(&game_id).map_err(|e| e.to_string())?;
+    let game = match existing {
+        Some(mut g) => {
+            g.title = title.to_owned();
+            g.sort_title = compute_sort_title(title);
+            g.default_target_id = Some(target_id.clone());
+            g.locked_fields.insert(FieldLockMask::TITLE);
+            g.updated_at = now;
+            g
+        }
+        None => Game {
+            id: game_id.clone(),
+            title: title.to_owned(),
+            sort_title: compute_sort_title(title),
+            platform_id: platform_id.clone(),
+            release_year: None,
+            developer: None,
+            publisher: None,
+            description: None,
+            genres: Vec::new(),
+            max_players: None,
+            favorite: false,
+            hidden: false,
+            playtime_secs: 0,
+            last_played_at: None,
+            default_target_id: Some(target_id.clone()),
+            locked_fields: FieldLockMask(FieldLockMask::TITLE),
+            created_at: now,
+            updated_at: now,
+        },
+    };
+    db.upsert_game(&game).map_err(|e| e.to_string())?;
+
+    let target = LaunchTarget {
+        id: target_id,
+        game_id: game_id.clone(),
+        source,
+        label: target_label,
+        region: None,
+        installed: true,
+        pre_launch_cmd: None,
+        post_exit_cmd: None,
+    };
+    db.upsert_launch_target(&target)
+        .map_err(|e| e.to_string())?;
+
+    let art_inputs = [
+        (MediaAssetKind::BoxFront, req.cover_path.as_deref()),
+        (MediaAssetKind::Header, req.header_path.as_deref()),
+        (MediaAssetKind::Hero, req.hero_path.as_deref()),
+        (MediaAssetKind::ClearLogo, req.logo_path.as_deref()),
+    ];
+    for (kind, maybe_src) in art_inputs {
+        if let Some(src) = maybe_src.map(str::trim).filter(|s| !s.is_empty()) {
+            let stored =
+                copy_artwork_into_media_root(&media_root, &platform_name, &game_id, kind, src)?;
+            let asset = MediaAsset {
+                game_id: game_id.clone(),
+                kind,
+                path: stored,
+                source: "user_custom".to_owned(),
+                locked: true,
+            };
+            db.upsert_media_asset(&asset, true)
+                .map_err(|e| e.to_string())?;
+        }
+    }
+
+    db.get_game_details(&game_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "Failed to reload newly added custom game".to_owned())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn set_game_artwork(
+    state: State<'_, AppState>,
+    game_id: String,
+    kind: MediaAssetKind,
+    source_path: String,
+) -> Result<GameDetails, String> {
+    state.enforce_unlocked(KioskAction::EditGame)?;
+    let media_root = state
+        .config
+        .read()
+        .map_err(|e| e.to_string())?
+        .effective_media_root(&state.paths);
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    let details = db
+        .get_game_details(&game_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| format!("Game not found: {game_id}"))?;
+    let stored = copy_artwork_into_media_root(
+        &media_root,
+        &details.platform_name,
+        &game_id,
+        kind,
+        &source_path,
+    )?;
+    let asset = MediaAsset {
+        game_id: game_id.clone(),
+        kind,
+        path: stored,
+        source: "user_custom".to_owned(),
+        locked: true,
+    };
+    db.upsert_media_asset(&asset, true)
+        .map_err(|e| e.to_string())?;
+    db.get_game_details(&game_id)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| format!("Game not found: {game_id}"))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn remove_game(state: State<'_, AppState>, game_id: String) -> Result<bool, String> {
+    state.enforce_unlocked(KioskAction::EditGame)?;
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    db.delete_game(&game_id).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn pick_file(kind: String) -> Option<String> {
+    tokio::task::spawn_blocking(move || os_platform::pick_file_dialog(&kind))
+        .await
+        .ok()
+        .flatten()
 }
 
 #[tauri::command]
@@ -321,11 +609,13 @@ pub fn query_collection_games(
     state: State<'_, AppState>,
     collection_id: String,
     include_hidden: bool,
-) -> Result<Vec<Game>, String> {
+) -> Result<Vec<GameCard>, String> {
     let allow_hidden = include_hidden && !state.is_kiosk_locked();
     let db = state.db.lock().map_err(|e| e.to_string())?;
-    db.query_collection_games(&collection_id, allow_hidden)
-        .map_err(|e| e.to_string())
+    let games = db
+        .query_collection_games(&collection_id, allow_hidden)
+        .map_err(|e| e.to_string())?;
+    db.enrich_games_to_cards(games).map_err(|e| e.to_string())
 }
 
 // ---------- Storefronts, Emulators & Scrapers ----------
@@ -334,16 +624,12 @@ pub fn query_collection_games(
 #[specta::specta]
 pub fn detect_storefronts(state: State<'_, AppState>) -> Result<DetectedStorefronts, String> {
     let cfg = state.config.read().map_err(|e| e.to_string())?;
-    let mut steam_roots: Vec<String> = default_steam_roots()
+    let steam_roots: Vec<String> = state
+        .discovered_steam_roots(&cfg)
         .into_iter()
         .filter(|p| p.join("steamapps").is_dir())
         .map(|p| p.to_string_lossy().into_owned())
         .collect();
-    if let Some(ref custom) = cfg.steam_root_override {
-        if PathBuf::from(custom).join("steamapps").is_dir() && !steam_roots.contains(custom) {
-            steam_roots.insert(0, custom.clone());
-        }
-    }
     Ok(DetectedStorefronts {
         steam_roots,
         epic_detected: default_epic_manifests_dir().is_dir(),
@@ -357,14 +643,10 @@ pub fn scan_library(state: State<'_, AppState>) -> Result<ImportReport, String> 
     let cfg = state.config.read().map_err(|e| e.to_string())?.clone();
     let mut candidates = Vec::new();
 
-    if let Some(ref custom_steam) = cfg.steam_root_override {
-        candidates.extend(scan_steam_root(std::path::Path::new(custom_steam)));
-    } else {
-        for sr in default_steam_roots() {
-            if sr.join("steamapps").is_dir() {
-                candidates.extend(scan_steam_root(&sr));
-                break;
-            }
+    for sr in state.discovered_steam_roots(&cfg) {
+        if sr.join("steamapps").is_dir() {
+            candidates.extend(scan_steam_root(&sr));
+            break;
         }
     }
     candidates.extend(scan_epic_manifests_dir(&default_epic_manifests_dir()));
@@ -598,6 +880,10 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             kiosk_unlock,
             kiosk_lock,
             query_games,
+            add_custom_game,
+            set_game_artwork,
+            remove_game,
+            pick_file,
             get_game_details,
             update_game_metadata,
             set_game_favorite,
