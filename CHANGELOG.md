@@ -2,6 +2,19 @@
 
 All notable changes to MegaBox are documented here.
 
+## [0.2.1] — 2026-11-27
+
+### Summaries
+
+- **[ci]** Use Forgejo official upload-artifact@v4 in .forgejo/workflows/devbox-ci.yml to avoid GitHub GHESNotSupportedError on devbox-runner
+
+- **[ci, tooling]** Pin shared CARGO_TARGET_DIR cache and 30m timeout on devbox-host Forgejo CI and honor CARGO_TARGET_DIR in tooling/check-windows.sh
+
+### Maintenance & Docs
+
+- `4653023` ci(forgejo): use shared devbox CARGO_TARGET_DIR cache and honor env in check-windows.sh
+- `5d24f6f` ci(forgejo): use Forgejo official upload-artifact@v4 action
+
 ## [0.2.0] — 2026-11-26
 
 ### Summaries

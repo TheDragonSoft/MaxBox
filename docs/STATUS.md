@@ -4,7 +4,7 @@ _Live snapshot & canonical verification commands (`<= 100` lines, enforced by `a
 
 ## Snapshot
 
-- **Current Version:** `0.2.0` (source of truth: `version.json`; synced sinks: `Cargo.toml`, `package.json`, `apps/ui/package.json`, `crates/megabox-win/tauri.conf.json`)
+- **Current Version:** `0.2.1` (source of truth: `version.json`; synced sinks: `Cargo.toml`, `package.json`, `apps/ui/package.json`, `crates/megabox-win/tauri.conf.json`)
 - **Primary Target:** Windows 10/11 `x86_64-pc-windows-msvc` ([ADR-0002](./adr/0002-windows-first-hybrid-architecture.md), [ADR-0003](./adr/0003-v1-product-and-ui-architecture.md))
 - **Primary Remote:** `origin` = Forgejo (`git@forgejo:GordyTheKat/MegaBox.git`, auto-mirrored to GitHub `TheDragonSoft/MegaBox`)
 - **CI:** Fast host UI E2E + Rust tests + Windows `.exe` cross-checks in `.forgejo/workflows/devbox-ci.yml` (`devbox-host`); native `windows-latest` NSIS/Portable ZIP releases & perf gates in `.github/workflows/`
