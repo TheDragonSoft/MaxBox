@@ -187,6 +187,34 @@ body {
   animation: bp-fadein 0.4s ease-out both;
 }
 
+/* Attract-mode slow Ken Burns drift for the idle showcase hero. */
+@keyframes bp-kenburns {
+  from {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.09) translate3d(-1.5%, -1%, 0);
+  }
+}
+.bp-kenburns {
+  animation: bp-kenburns 12s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+/* Attract-mode gentle opacity pulse for the "press any button" hint. */
+@keyframes bp-attract-hint {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+.bp-attract-hint {
+  animation: bp-attract-hint 2.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bp-pop,
   .bp-fadein,
@@ -194,6 +222,8 @@ body {
   .bp-stagger,
   .bp-hero-fade,
   .bp-boot-bar,
+  .bp-kenburns,
+  .bp-attract-hint,
   .bp-focus-grow,
   .bp-focusable {
     animation: none !important;

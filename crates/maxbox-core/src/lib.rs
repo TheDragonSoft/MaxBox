@@ -240,6 +240,7 @@ mod tests {
         let loaded = AppConfig::load(settings_path).expect("load toml");
         assert_eq!(loaded, cfg);
         assert!(loaded.scrape_after_import);
+        assert!(loaded.attract_mode_enabled);
 
         let media_file = resolve_media_file(
             &cfg.effective_media_root(&paths),

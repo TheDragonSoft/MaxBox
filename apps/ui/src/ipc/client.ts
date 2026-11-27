@@ -194,6 +194,7 @@ function createMockApi(): MaxBoxApi {
     steam_root_override: null,
     video_snaps_enabled: true,
     scrape_after_import: true,
+    attract_mode_enabled: true,
     box_3d_enabled: false,
   };
   let mockPinPlain: string | null = null;

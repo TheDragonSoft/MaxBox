@@ -3,10 +3,13 @@ import { useMaxBoxStore } from "./store/useMaxBoxStore";
 import { api, isTauriRuntime } from "./ipc/client";
 import { startInput, stopInput } from "./input/gamepad";
 import { onInputAction, isTextEntryActive } from "./input/bus";
+import { attractJustDismissed } from "./input/useAttractMode";
 import { moveFocus, focusFirstIn } from "./input/focus";
+import { useAttractMode } from "./input/useAttractMode";
 import { playBack, playBoot, playConfirm, playNav } from "./audio/sfx";
 import type { InputAction } from "./bindings";
 import { TopStatusBar, BottomBar, Toast, cx } from "./components/kit";
+import AttractModeView from "./views/AttractModeView";
 import HomeView from "./views/HomeView";
 import LibraryView from "./views/LibraryView";
 import GameDetailsView from "./views/GameDetailsView";
@@ -49,6 +52,8 @@ export default function App() {
   const sessionMessage = useMaxBoxStore((s) => s.sessionMessage);
   const bootApp = useMaxBoxStore((s) => s.bootApp);
   const openOverlay = useMaxBoxStore((s) => s.openOverlay);
+  const config = useMaxBoxStore((s) => s.config);
+  const attract = useAttractMode(config?.attract_mode_enabled ?? true);
 
   const topOverlay = React.useMemo(() => {
     for (const key of OVERLAY_STACK) {
@@ -93,6 +98,9 @@ export default function App() {
   // Central 10-foot action router: overlays first, then view navigation.
   React.useEffect(() => {
     return onInputAction((action) => {
+      // The input that just dismissed the attract showcase must not also act
+      // (e.g. confirm on a focused PLAY button would launch a game).
+      if (attractJustDismissed()) return;
       const store = useMaxBoxStore.getState();
 
       switch (action) {
@@ -262,6 +270,7 @@ export default function App() {
       <OnScreenKeyboard />
       <AddCustomGameModal />
       <KioskPinModal />
+      {attract ? <AttractModeView /> : null}
       {toast ? <Toast message={toast.message} tone={toast.tone} /> : null}
       {sessionMessage ? (
         <div

@@ -186,6 +186,16 @@ function SystemPage() {
           onChange={(next) => void patchConfig({ scrape_after_import: next }).catch(() => undefined)}
         />
       </SettingsRow>
+      <SettingsRow
+        title="Attract Mode"
+        description="Show the idle full-screen showcase when nothing is touched for 90 seconds."
+      >
+        <BpToggle
+          testId="settings-attract-mode-toggle"
+          checked={config?.attract_mode_enabled ?? true}
+          onChange={(next) => void patchConfig({ attract_mode_enabled: next }).catch(() => undefined)}
+        />
+      </SettingsRow>
       {scrapers.map((provider) => (
         <SettingsRow
           key={provider.id}

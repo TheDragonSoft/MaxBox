@@ -120,6 +120,8 @@ export type AppConfig_Deserialize = {
 	 *  (BYO-key providers when configured, zero-key pipeline otherwise).
 	 */
 	scrape_after_import?: boolean,
+	/**  Enables the attract-mode idle showcase while the UI is idle. */
+	attract_mode_enabled?: boolean,
 	box_3d_enabled?: boolean,
 };
 
@@ -147,6 +149,8 @@ export type AppConfig_Serialize = {
 	 *  (BYO-key providers when configured, zero-key pipeline otherwise).
 	 */
 	scrape_after_import: boolean,
+	/**  Enables the attract-mode idle showcase while the UI is idle. */
+	attract_mode_enabled: boolean,
 	box_3d_enabled: boolean,
 };
 

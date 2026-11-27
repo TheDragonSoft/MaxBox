@@ -50,3 +50,7 @@ MegaBox is a Windows 10/11 10-foot game launcher for couch HTPCs and desktop gam
 
 - Delivers hardware-accelerated video snaps, WebGL 3D box art, rich CSS transitions, and rapid Playwright visual testing on `devbox` inside a compact Windows native binary without bundling Chromium.
 - Keeps v1 tightly scoped around core discovery, launching, 3D boxes, video snaps, theming, and HTPC ergonomics while reserving clean extension seams for v1.1 audiovisual and achievement features.
+
+## Amendment (2026-11-28)
+
+- **Attract Mode pulled forward from the v1.1 deferrals** (decision 9): it ships as the idle showcase (90s idle timer, full-screen rotating hero artwork with slow Ken Burns drift, `attract_mode_enabled` config flag). The additive, `#[serde(default)]`-covered config field honors the compatibility contract this ADR promised — no schema or media-hook changes were required.

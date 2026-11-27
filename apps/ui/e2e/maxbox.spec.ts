@@ -7,6 +7,8 @@ const shotDir =
 test("pure Big Picture flow: Home hero, menu → Library tabs, OSK search, Details target switch, Add Custom Game, Quick Access power + Kiosk lock/unlock", async ({
   page,
 }) => {
+  // Virtual clock from the start: the 90s idle at the end is fast-forwarded via runFor (no real waiting).
+  await page.clock.install({ time: new Date("2026-01-01T12:00:00") });
   await page.goto("/");
   await expect(page.getByTestId("home-hub-view")).toBeVisible();
   await expect(page.getByTestId("home-spotlight-title")).toContainText("The Witcher 3: Wild Hunt");
@@ -119,4 +121,10 @@ test("pure Big Picture flow: Home hero, menu → Library tabs, OSK search, Detai
   // Power page exposes the launch-at-startup toggle
   await page.getByTestId("settings-nav-power").click();
   await expect(page.getByTestId("settings-launch-at-startup-toggle")).toBeVisible();
+
+  // Idle 90s (virtual clock) → full-screen attract showcase; any input exits
+  await page.clock.runFor(91_000);
+  await expect(page.getByTestId("attract-mode-view")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("attract-mode-view")).not.toBeVisible();
 });
