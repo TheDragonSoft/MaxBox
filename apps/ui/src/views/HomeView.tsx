@@ -56,24 +56,27 @@ export default function HomeView() {
                     data-testid={focused ? `home-lead-card-${card.game.id}` : `game-card-${card.game.id}`}
                     onClick={() => openDetails(card.game.id)}
                     onFocus={() => setSpotlight(index)}
+                    style={{ animationDelay: `${Math.min(index, 7) * 30}ms` }}
                     className={cx(
-                      "bp-focusable bp-focus-grow relative block shrink-0 overflow-hidden rounded-lg bg-bp-raised transition-[width] duration-200",
+                      "bp-stagger bp-focusable bp-focus-grow relative block shrink-0 overflow-hidden rounded-lg bg-bp-raised transition-[width] duration-300 ease-out",
                       focused ? "w-[44vw]" : "w-[150px]",
                     )}
                   >
                     {focused ? (
                       <>
-                        <GameArt
-                          src={card.artwork.hero ?? card.artwork.header}
-                          alt={card.game.title}
-                          title={card.game.title}
-                        />
+                        <div key={card.game.id} className="bp-hero-fade absolute inset-0">
+                          <GameArt
+                            src={card.artwork.hero ?? card.artwork.header}
+                            alt={card.game.title}
+                            title={card.game.title}
+                          />
+                        </div>
                         <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
                         {card.artwork.logo ? (
                           <img
                             src={card.artwork.logo}
                             alt=""
-                            className="absolute bottom-6 left-8 h-[110px] w-auto max-w-[420px] object-contain"
+                            className="bp-hero-fade absolute bottom-6 left-8 h-[110px] w-auto max-w-[420px] object-contain"
                           />
                         ) : null}
                       </>
@@ -135,13 +138,14 @@ function WhatsNew({ cards, onOpen }: { cards: GameCard_Serialize[]; onOpen: (id:
   const items = cards.slice(0, 8);
   return (
     <div className="grid grid-cols-2 gap-6 lg:grid-cols-4">
-      {items.map((card) => (
+      {items.map((card, index) => (
         <button
           key={card.game.id}
           type="button"
           data-testid={`whats-new-card-${card.game.id}`}
           onClick={() => onOpen(card.game.id)}
-          className="bp-focusable bp-focus-grow relative block rounded-lg text-left"
+          style={{ animationDelay: `${index * 35}ms` }}
+          className="bp-stagger relative block rounded-lg text-left"
         >
           <div className="mb-2 text-[14px] text-bp-faint">
             {relativeTime(card.game.last_played_at ?? card.game.created_at)}
@@ -224,8 +228,9 @@ function Recommended({
           return (
             <div
               key={dayLabels[i]}
+              style={{ animationDelay: `${i * 40}ms` }}
               className={cx(
-                "min-h-[320px] rounded-lg p-3",
+                "bp-stagger min-h-[320px] rounded-lg p-3",
                 isToday
                   ? "bg-gradient-to-b from-bp-gold/15 via-[#3a1f4d]/60 to-[#5c2545]/70"
                   : "bg-gradient-to-b from-[#2d5a8a]/80 to-[#16283f]/80",

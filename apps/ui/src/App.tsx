@@ -4,6 +4,7 @@ import { api, isTauriRuntime } from "./ipc/client";
 import { startInput, stopInput } from "./input/gamepad";
 import { onInputAction, isTextEntryActive } from "./input/bus";
 import { moveFocus, focusFirstIn } from "./input/focus";
+import { playBack, playBoot, playConfirm, playNav } from "./audio/sfx";
 import type { InputAction } from "./bindings";
 import { TopStatusBar, BottomBar, Toast, cx } from "./components/kit";
 import HomeView from "./views/HomeView";
@@ -56,6 +57,15 @@ export default function App() {
     return null;
   }, [overlays]);
 
+  // Boot sound once the shell is ready (plays only if a gesture unlocked audio).
+  const bootSoundPlayed = React.useRef(false);
+  React.useEffect(() => {
+    if (booted && !bootSoundPlayed.current) {
+      bootSoundPlayed.current = true;
+      playBoot();
+    }
+  }, [booted]);
+
   // Boot once, then wire the dual-layer input engine.
   React.useEffect(() => {
     void bootApp();
@@ -91,10 +101,12 @@ export default function App() {
         case "left":
         case "right": {
           if (isTextEntryActive()) return; // text inputs own arrows
+          playNav();
           moveFocus(action);
           return;
         }
         case "confirm": {
+          playConfirm();
           const el = document.activeElement;
           if (el instanceof HTMLElement && el.classList.contains("bp-focusable")) {
             el.click();
@@ -102,6 +114,7 @@ export default function App() {
           return;
         }
         case "back": {
+          playBack();
           if (isTextEntryActive()) {
             (document.activeElement as HTMLElement).blur();
             return;
@@ -177,8 +190,24 @@ export default function App() {
 
   if (!booted) {
     return (
-      <div className="bp-vignette flex h-full items-center justify-center">
-        <div className="text-[18px] font-semibold text-bp-dim">Starting MegaBox…</div>
+      <div className="bp-vignette flex h-full flex-col items-center justify-center gap-6">
+        <div className="flex items-center gap-4">
+          <span className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#8fe000] to-[#3f8f00] text-[#0c1216]">
+            <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M7.2 7h9.6a4.8 4.8 0 0 1 4.7 5.7l-.7 3.4a2.4 2.4 0 0 1-4.3.9L14.6 15H9.4l-1.9 2a2.4 2.4 0 0 1-4.3-.9l-.7-3.4A4.8 4.8 0 0 1 7.2 7Z" />
+              <path d="M8.2 10v2.6M6.9 11.3h2.6" />
+              <circle cx="15.4" cy="10.4" r="0.9" fill="currentColor" stroke="none" />
+              <circle cx="17.6" cy="12.4" r="0.9" fill="currentColor" stroke="none" />
+            </svg>
+          </span>
+          <span className="text-[34px] font-black tracking-wide text-bp-text">
+            MEGA<span className="text-bp-green">BOX</span>
+          </span>
+        </div>
+        <div className="h-1.5 w-56 overflow-hidden rounded-full bg-bp-line">
+          <div className="bp-boot-bar h-full w-1/3 rounded-full bg-bp-green" />
+        </div>
+        <div className="text-[15px] font-semibold text-bp-dim">Starting MegaBox…</div>
       </div>
     );
   }
@@ -223,7 +252,9 @@ export default function App() {
         userName="MegaBox"
         clock=""
       />
-      <main className="relative min-h-0 flex-1">{showView}</main>
+      <main key={`${route.view}:${route.gameId ?? ""}`} className="bp-view-swap relative min-h-0 flex-1">
+        {showView}
+      </main>
       <MainMenu />
       <SearchOverlay />
       <QuickAccess />

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { api } from "../ipc/client";
+import { playError } from "../audio/sfx";
 import type {
   AppConfig_Deserialize,
   AppConfig_Serialize,
@@ -219,6 +220,7 @@ export const useMegaBoxStore = create<MegaBoxState>((set, get) => ({
   showToast(message, tone = "info") {
     if (toastTimer) window.clearTimeout(toastTimer);
     set({ toast: { message, tone } });
+    if (tone === "error") playError();
     toastTimer = window.setTimeout(() => set({ toast: null }), 3200);
   },
 

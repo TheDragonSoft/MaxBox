@@ -7,6 +7,7 @@ import { api } from "../ipc/client";
 import type { PowerAction, VolumeState } from "../bindings";
 import { useMegaBoxStore } from "../store/useMegaBoxStore";
 import { BpButton, BpToggle, cx } from "./kit";
+import { getSfxSettings, setSfxEnabled, setSfxVolume } from "../audio/sfx";
 import { Icon, type IconName } from "./icons";
 import { focusFirstIn } from "../input/focus";
 
@@ -29,6 +30,7 @@ export default function QuickAccess() {
   const [volume, setVolume] = React.useState<VolumeState | null>(null);
   const [confirmAction, setConfirmAction] = React.useState<PowerAction | null>(null);
   const [busy, setBusy] = React.useState(false);
+  const [sfx, setSfxState] = React.useState(getSfxSettings());
 
   React.useEffect(() => {
     if (!open) {
@@ -167,6 +169,42 @@ export default function QuickAccess() {
           ) : (
             <p className="mt-2 text-[14px] text-bp-faint">Master volume control is unavailable on this system.</p>
           )}
+        </section>
+
+        <section aria-label="Interface Sounds" className="mt-8">
+          <SectionTitle icon="volume" title="Interface Sounds" />
+          <div className="mt-2 rounded-md bg-bp-panel px-4 py-3">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[14px] font-semibold text-bp-text">Navigation sounds</span>
+              <BpToggle
+                checked={sfx.enabled}
+                testId="sfx-toggle"
+                onChange={(enabled) => {
+                  setSfxEnabled(enabled);
+                  setSfxState(getSfxSettings());
+                }}
+              />
+            </div>
+            {sfx.enabled ? (
+              <div className="mt-3 flex items-center gap-3">
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={Math.round(sfx.volume * 100)}
+                  aria-label="Interface sound volume"
+                  onChange={(e) => {
+                    setSfxVolume(Number(e.target.value) / 100);
+                    setSfxState(getSfxSettings());
+                  }}
+                  className="bp-focusable bp-focus-square h-1.5 flex-1 cursor-pointer appearance-none rounded-full bg-bp-line accent-bp-blue"
+                />
+                <span className="w-10 text-right text-[13px] font-semibold text-bp-dim">
+                  {Math.round(sfx.volume * 100)}
+                </span>
+              </div>
+            ) : null}
+          </div>
         </section>
 
         <section aria-label="Notifications" className="mt-8">

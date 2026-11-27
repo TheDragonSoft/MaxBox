@@ -147,3 +147,57 @@ body {
 .bp-fadein {
   animation: bp-fadein 0.18s ease-out both;
 }
+
+/* View swap: subtle rise+fade when the route changes. */
+@keyframes bp-view-swap {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.bp-view-swap {
+  animation: bp-view-swap 0.22s ease-out both;
+}
+
+/* Boot splash loading bar sweep. */
+@keyframes bp-boot-bar {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(320%);
+  }
+}
+.bp-boot-bar {
+  animation: bp-boot-bar 1.1s ease-in-out infinite;
+}
+
+/* Staggered entrance for card grids/shelves: pair with inline delay. */
+.bp-stagger {
+  opacity: 0;
+  animation: bp-pop 0.24s ease-out forwards;
+}
+
+/* Crossfade layer for hero artwork swaps. */
+.bp-hero-fade {
+  animation: bp-fadein 0.4s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-pop,
+  .bp-fadein,
+  .bp-view-swap,
+  .bp-stagger,
+  .bp-hero-fade,
+  .bp-boot-bar,
+  .bp-focus-grow,
+  .bp-focusable {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+  }
+}
