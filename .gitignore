@@ -42,3 +42,6 @@ Desktop.ini
 .vscode/*
 !.vscode/settings.json
 !.vscode/extensions.json
+
+# Scraped reference screenshots (local-only, never commit)
+/ScreenShots/

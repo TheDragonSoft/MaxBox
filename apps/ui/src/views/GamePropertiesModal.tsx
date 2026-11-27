@@ -1,0 +1,262 @@
+/**
+ * Per-game properties modal: left sub-navigation over focused pages,
+ * wired to the real backend where commands exist.
+ */
+import React from "react";
+import { api } from "../ipc/client";
+import type { GameDetails_Serialize } from "../bindings";
+import { useMegaBoxStore } from "../store/useMegaBoxStore";
+import { BpButton, BpToggle, Modal, SettingsRow, cx, relativeTime } from "../components/kit";
+import { Icon } from "../components/icons";
+
+type PropsPage =
+  | "general"
+  | "updates"
+  | "installed-files"
+  | "versions"
+  | "controller"
+  | "recording"
+  | "privacy"
+  | "customization";
+
+const PAGES: Array<{ id: PropsPage; label: string }> = [
+  { id: "general", label: "General" },
+  { id: "updates", label: "Updates" },
+  { id: "installed-files", label: "Installed Files" },
+  { id: "versions", label: "Game Versions & Betas" },
+  { id: "controller", label: "Controller" },
+  { id: "recording", label: "Game Recording" },
+  { id: "privacy", label: "Privacy" },
+  { id: "customization", label: "Customization" },
+];
+
+export function GamePropertiesModal({
+  details,
+  onClose,
+}: {
+  details: GameDetails_Serialize;
+  onClose: () => void;
+}) {
+  const showToast = useMegaBoxStore((s) => s.showToast);
+  const [page, setPage] = React.useState<PropsPage>("general");
+  const [busy, setBusy] = React.useState(false);
+  const { game, targets } = details;
+
+  const refetch = React.useCallback(async () => {
+    const next = await api.getGameDetails(game.id);
+    if (next) {
+      // The parent view re-renders on next open; in-place updates here keep
+      // toggles honest without lifting state.
+      showToast("Saved", "success");
+    }
+  }, [game.id, showToast]);
+
+  const withBusy = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    try {
+      await fn();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : String(err), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const setFavorite = (favorite: boolean) =>
+    withBusy(async () => {
+      await api.setGameFavorite(game.id, favorite);
+      await refetch();
+    });
+
+  const setHidden = (hidden: boolean) =>
+    withBusy(async () => {
+      await api.setGameHidden(game.id, hidden);
+      await refetch();
+    });
+
+  const setTarget = (targetId: string) =>
+    withBusy(async () => {
+      await api.setDefaultTarget(game.id, targetId);
+      showToast("Default launch version updated", "success");
+    });
+
+  const checkUpdate = () =>
+    withBusy(async () => {
+      const result = await api.checkForUpdate();
+      showToast(
+        result.update_available
+          ? `Update available: v${result.latest_version}`
+          : `Up to date (v${result.current_version})`,
+        result.update_available ? "success" : "info",
+      );
+    });
+
+  return (
+    <Modal testId="properties-modal" widthClass="w-[1060px]" onClose={onClose}>
+      <div className="flex gap-8" style={{ minHeight: 520 }}>
+        <nav className="w-[300px] shrink-0">
+          <h2 className="px-2 pb-4 text-[20px] font-bold text-bp-text">{game.title}</h2>
+          {PAGES.map((entry) => (
+            <button
+              key={entry.id}
+              type="button"
+              data-testid={`props-nav-${entry.id}`}
+              onClick={() => setPage(entry.id)}
+              className={cx(
+                "bp-focusable bp-focus-square relative block w-full rounded-md px-4 py-3 text-left text-[16px] font-medium",
+                page === entry.id
+                  ? "bg-gradient-to-r from-bp-blue-deep/70 to-transparent text-white"
+                  : "text-bp-dim hover:text-bp-text",
+              )}
+            >
+              {entry.label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="min-w-0 flex-1">
+          {page === "general" ? (
+            <PageBlock title="General">
+              <SettingsRow title="Favorite" description="Pin the game to the Favorites shelf.">
+                <BpToggle checked={game.favorite} disabled={busy} onChange={(v) => void setFavorite(v)} />
+              </SettingsRow>
+              <SettingsRow title="Display Name" description="The title shown across Home, Library and Details.">
+                <span className="rounded-md bg-[#2c3540] px-4 py-3 text-[15px] font-semibold text-bp-text">
+                  {game.title}
+                </span>
+              </SettingsRow>
+            </PageBlock>
+          ) : null}
+
+          {page === "updates" ? (
+            <PageBlock title="Updates">
+              <SettingsRow title="Last Updated" description={relativeTime(game.updated_at)}>
+                <BpButton disabled={busy} onClick={() => void checkUpdate()}>
+                  CHECK FOR UPDATE
+                </BpButton>
+              </SettingsRow>
+              <SettingsRow title="Added" description={relativeTime(game.created_at)} />
+            </PageBlock>
+          ) : null}
+
+          {page === "installed-files" ? (
+            <PageBlock title="Installed Files">
+              {targets.map((target) => (
+                <div key={target.id} className="mb-3 rounded-md bg-bp-panel px-6 py-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[16px] font-semibold text-bp-text">{target.label}</span>
+                    <span
+                      className={cx(
+                        "rounded px-2 py-0.5 text-[12px] font-bold bp-caps",
+                        target.installed ? "bg-bp-green/20 text-bp-green" : "bg-bp-line text-bp-faint",
+                      )}
+                    >
+                      {target.installed ? "Installed" : "Missing"}
+                    </span>
+                  </div>
+                  <div className="mt-1 truncate font-mono text-[13px] text-bp-dim">{describeSource(target.source)}</div>
+                </div>
+              ))}
+            </PageBlock>
+          ) : null}
+
+          {page === "versions" ? (
+            <PageBlock title="Game Versions & Betas">
+              <p className="mb-4 text-[14px] text-bp-faint">
+                Pick which installed launch version boots when you press PLAY.
+              </p>
+              {targets.map((target) => (
+                <button
+                  key={target.id}
+                  type="button"
+                  data-testid={`props-version-${target.id}`}
+                  disabled={busy}
+                  onClick={() => void setTarget(target.id)}
+                  className={cx(
+                    "bp-focusable bp-focus-square relative mb-2 flex w-full items-center gap-4 rounded-md bg-bp-panel px-5 py-3 text-left",
+                    game.default_target_id === target.id && "ring-2 ring-bp-focus",
+                  )}
+                >
+                  {game.default_target_id === target.id ? (
+                    <Icon name="check" size={18} className="text-bp-green" />
+                  ) : (
+                    <span className="h-[18px] w-[18px] rounded-full border-2 border-bp-faint" />
+                  )}
+                  <span>
+                    <span className="block text-[15px] font-semibold text-bp-text">{target.label}</span>
+                    <span className="block text-[13px] text-bp-faint">
+                      {target.installed ? "Installed" : "Not installed"}
+                      {target.region ? ` · ${target.region}` : ""}
+                    </span>
+                  </span>
+                </button>
+              ))}
+            </PageBlock>
+          ) : null}
+
+          {page === "controller" ? (
+            <PageBlock title="Controller">
+              <SettingsRow
+                title="Input Mapping"
+                description={`Box profile ${details.box_profile}. Controllers are provided by the operating system and the native gamepad daemon.`}
+              >
+                <Icon name="gamepad" size={28} />
+              </SettingsRow>
+            </PageBlock>
+          ) : null}
+
+          {page === "recording" ? (
+            <PageBlock title="Game Recording">
+              <SettingsRow title="Game Recording" description="Game recording is not available in MegaBox yet.">
+                <BpToggle checked={false} disabled onChange={() => undefined} />
+              </SettingsRow>
+            </PageBlock>
+          ) : null}
+
+          {page === "privacy" ? (
+            <PageBlock title="Privacy">
+              <SettingsRow title="Hidden Game" description="Keep this game out of every wall and shelf.">
+                <BpToggle checked={game.hidden} disabled={busy} onChange={(v) => void setHidden(v)} />
+              </SettingsRow>
+            </PageBlock>
+          ) : null}
+
+          {page === "customization" ? (
+            <PageBlock title="Customization">
+              <SettingsRow
+                title="Sorting"
+                description="Sort order follows the Library toolbar (Title, Recently Played, Playtime, Recently Added)."
+              />
+            </PageBlock>
+          ) : null}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function PageBlock({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <h3 className="pb-4 text-[24px] font-bold text-bp-text">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function describeSource(source: GameDetails_Serialize["targets"][number]["source"]): string {
+  switch (source.kind) {
+    case "steam":
+      return `Steam app ${source.app_id}${source.install_dir ? ` — ${source.install_dir}` : ""}`;
+    case "epic":
+      return `Epic ${source.app_name}${source.install_dir ? ` — ${source.install_dir}` : ""}`;
+    case "gog":
+      return `GOG ${source.product_id}${source.install_dir ? ` — ${source.install_dir}` : ""}`;
+    case "xbox":
+      return `Xbox ${source.aumid}`;
+    case "emulator":
+      return `${source.rom_path}${source.disc_paths.length ? ` + ${source.disc_paths.length} disc(s)` : ""}`;
+    case "standalone":
+      return `${source.exe_path}${source.args.length ? ` ${source.args.join(" ")}` : ""}`;
+  }
+}

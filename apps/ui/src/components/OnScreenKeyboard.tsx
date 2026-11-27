@@ -1,124 +1,94 @@
-import { useState } from "react";
-import { Delete, Search, X } from "lucide-react";
+/**
+ * 10-foot on-screen keyboard used for library search from the couch.
+ */
+import React from "react";
+import { useMegaBoxStore } from "../store/useMegaBoxStore";
+import { BpButton } from "./kit";
+import { Icon } from "./icons";
+import { focusFirstIn } from "../input/focus";
 
-const ROWS = [
-  ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
-  ["Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P"],
-  ["A", "S", "D", "F", "G", "H", "J", "K", "L"],
-  ["Z", "X", "C", "V", "B", "N", "M"],
-];
+const ROWS = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
 
-export function OnScreenKeyboard({
-  initialValue,
-  onSubmit,
-  onClose,
-}: {
-  initialValue: string;
-  onSubmit: (value: string) => void;
-  onClose: () => void;
-}) {
-  const [value, setValue] = useState(initialValue);
+const KEY_BUTTON =
+  "bp-focusable bp-focus-square relative flex h-11 w-11 items-center justify-center rounded-md bg-[#333c48] text-[16px] font-bold text-bp-text hover:bg-bp-hover";
 
-  const commit = (next: string) => {
-    setValue(next);
-    onSubmit(next);
-  };
+export default function OnScreenKeyboard() {
+  const open = useMegaBoxStore((s) => s.overlays.osk);
+  const query = useMegaBoxStore((s) => s.oskQuery);
+  const setOskQuery = useMegaBoxStore((s) => s.setOskQuery);
+  const closeOverlay = useMegaBoxStore((s) => s.closeOverlay);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const raf = requestAnimationFrame(() => focusFirstIn());
+    return () => cancelAnimationFrame(raf);
+  }, [open]);
+
+  if (!open) return null;
 
   return (
-    <div
-      data-testid="osk-modal"
-      data-focus-scope="modal"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-md p-8"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-40" data-testid="osk-root">
+      <button
+        type="button"
+        aria-label="Close keyboard"
+        onClick={() => closeOverlay("osk")}
+        className="bp-fadein absolute inset-0 cursor-default bg-black/50"
+      />
       <div
-        className="w-full max-w-3xl bg-[#161d26] border border-white/15 rounded-[4px] p-6 shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
+        data-testid="osk-modal"
+        data-focus-scope="true"
+        className="bp-pop relative border-b border-bp-line bg-bp-raised/95 px-10 pb-8 pt-6 shadow-2xl shadow-black/60 backdrop-blur-md"
       >
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2.5 text-base font-extrabold text-white">
-            <Search className="w-5 h-5 text-[#1a9fff]" />
-            <span>Search Library</span>
-          </div>
-          <button
-            type="button"
-            data-focusable="true"
-            onClick={onClose}
-            aria-label="Close search keyboard"
-            className="sbp-menu-item p-2 text-[#9aa3ae] hover:text-white cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
+        <div className="mx-auto flex max-w-[900px] items-center gap-3">
+          <input
+            type="text"
+            data-testid="osk-input"
+            autoFocus
+            value={query}
+            onChange={(e) => setOskQuery(e.target.value)}
+            placeholder="Enter text…"
+            className="bp-focusable bp-focus-square h-14 flex-1 rounded-md bg-[#2c3540] px-5 text-[18px] font-semibold text-bp-text placeholder:text-bp-faint"
+          />
+          <BpButton tone="light" testId="osk-done" onClick={() => closeOverlay("osk")} className="h-14 px-8">
+            Done
+          </BpButton>
         </div>
 
-        <input
-          type="text"
-          value={value}
-          autoFocus
-          placeholder="Search titles, genres, or developers..."
-          onChange={(e) => commit(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === "Escape") onClose();
-          }}
-          className="w-full rounded-[3px] bg-[#0e141b] border border-white/15 px-4 py-3 text-xl font-semibold text-white focus:outline-none focus:border-[#1a9fff] mb-5"
-        />
-
-        <div className="space-y-2">
-          {ROWS.map((row, rIdx) => (
-            <div key={rIdx} className="flex justify-center gap-2">
-              {row.map((key, cIdx) => (
+        <div className="mx-auto mt-5 flex max-w-[900px] flex-col items-center gap-2">
+          {ROWS.map((row, rowIdx) => (
+            <div key={row} className="flex justify-center gap-2">
+              {rowIdx === 2 ? (
                 <button
-                  key={key}
                   type="button"
-                  data-focusable="true"
-                  data-focus-row={`osk-r${rIdx}`}
-                  data-focus-default={rIdx === 1 && cIdx === 0 ? "true" : undefined}
-                  onClick={() => commit(value + key.toLowerCase())}
-                  className="sbp-menu-item w-14 h-12 bg-[#232b36] hover:bg-[#313c4b] text-base font-bold text-white cursor-pointer"
+                  aria-label="Backspace"
+                  onClick={() => setOskQuery(query.slice(0, -1))}
+                  className={KEY_BUTTON}
                 >
-                  {key}
+                  <Icon name="back" size={18} />
+                </button>
+              ) : null}
+              {row.split("").map((letter) => (
+                <button
+                  key={letter}
+                  type="button"
+                  onClick={() => setOskQuery(query + letter.toLowerCase())}
+                  className={KEY_BUTTON}
+                >
+                  {letter}
                 </button>
               ))}
+              {rowIdx === 2 ? (
+                <button
+                  type="button"
+                  aria-label="Space"
+                  onClick={() => setOskQuery(query + " ")}
+                  className={`${KEY_BUTTON} w-40`}
+                >
+                  <span className="text-[13px] bp-caps">Space</span>
+                </button>
+              ) : null}
             </div>
           ))}
-          <div className="flex justify-center gap-2.5 pt-2">
-            <button
-              type="button"
-              data-focusable="true"
-              data-focus-row="osk-actions"
-              onClick={() => commit(value + " ")}
-              className="sbp-menu-item px-14 h-12 bg-[#232b36] text-white font-bold cursor-pointer"
-            >
-              Space
-            </button>
-            <button
-              type="button"
-              data-focusable="true"
-              data-focus-row="osk-actions"
-              onClick={() => commit(value.slice(0, -1))}
-              className="sbp-menu-item px-5 h-12 bg-[#232b36] text-white inline-flex items-center gap-2 font-bold cursor-pointer"
-            >
-              <Delete className="w-4 h-4" /> Backspace
-            </button>
-            <button
-              type="button"
-              data-focusable="true"
-              data-focus-row="osk-actions"
-              onClick={() => commit("")}
-              className="sbp-menu-item px-5 h-12 bg-[#232b36] text-rose-300 font-bold cursor-pointer"
-            >
-              Clear
-            </button>
-            <button
-              type="button"
-              data-focusable="true"
-              data-focus-row="osk-actions"
-              onClick={onClose}
-              className="sbp-play-btn px-8 h-12 font-extrabold cursor-pointer"
-            >
-              Done
-            </button>
-          </div>
         </div>
       </div>
     </div>

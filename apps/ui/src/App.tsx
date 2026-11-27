@@ -1,455 +1,254 @@
-import { useCallback, useEffect, useState } from "react";
-import { Gamepad2, Lock, Menu, Plus, Search, Sliders } from "lucide-react";
-import type { ControllerFamily, InputAction } from "./bindings";
-import { AddCustomGameModal } from "./components/AddCustomGameModal";
-import { GlyphPrompt } from "./components/GlyphIcon";
-import { KioskPinModal } from "./components/KioskPinModal";
-import { LeftMainMenu } from "./components/LeftMainMenu";
-import { OnScreenKeyboard } from "./components/OnScreenKeyboard";
-import { RightQuickAccess } from "./components/RightQuickAccess";
-import {
-  activateFocusedElement,
-  ensureScopeFocus,
-  moveSpatialFocus,
-} from "./input/spatialNav";
-import { claimInputAction, useHtml5GamepadPoller } from "./input/useGamepadPoller";
-import { api } from "./ipc/client";
+import React from "react";
 import { useMegaBoxStore } from "./store/useMegaBoxStore";
-import { GameDetailsView } from "./views/GameDetailsView";
-import { HomeHub } from "./views/HomeHub";
-import { LibraryView } from "./views/LibraryView";
-import { OnboardingWizard } from "./views/OnboardingWizard";
-import { SettingsView } from "./views/SettingsView";
+import { api, isTauriRuntime } from "./ipc/client";
+import { startInput, stopInput } from "./input/gamepad";
+import { onInputAction, isTextEntryActive } from "./input/bus";
+import { moveFocus, focusFirstIn } from "./input/focus";
+import type { InputAction } from "./bindings";
+import { TopStatusBar, BottomBar, Toast, cx } from "./components/kit";
+import HomeView from "./views/HomeView";
+import LibraryView from "./views/LibraryView";
+import GameDetailsView from "./views/GameDetailsView";
+import SettingsView from "./views/SettingsView";
+import OnboardingWizard from "./views/OnboardingWizard";
+import MainMenu from "./components/MainMenu";
+import SearchOverlay from "./components/SearchOverlay";
+import QuickAccess from "./components/QuickAccess";
+import ProfilePanel from "./components/ProfilePanel";
+import KioskPinModal from "./components/KioskPinModal";
+import AddCustomGameModal from "./components/AddCustomGameModal";
+import OnScreenKeyboard from "./components/OnScreenKeyboard";
 
-function formatClock(): string {
-  return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+/** Overlay back-stack order: last opened wins on BACK. */
+const OVERLAY_STACK: Array<"kioskPin" | "addGame" | "osk" | "search" | "profile" | "quickAccess" | "mainMenu"> = [
+  "kioskPin",
+  "addGame",
+  "osk",
+  "search",
+  "profile",
+  "quickAccess",
+  "mainMenu"];
+
+function isOverlayOpen(value: unknown): boolean {
+  return Boolean(value) && value !== null;
 }
 
-export function App() {
-  const init = useMegaBoxStore((s) => s.init);
-  const loading = useMegaBoxStore((s) => s.loading);
-  const bootstrap = useMegaBoxStore((s) => s.bootstrap);
-  const activeTab = useMegaBoxStore((s) => s.activeTab);
-  const showDetails = useMegaBoxStore((s) => s.showDetails);
-  const showSettings = useMegaBoxStore((s) => s.showSettings);
-  const showAddGame = useMegaBoxStore((s) => s.showAddGame);
-  const showOsk = useMegaBoxStore((s) => s.showOsk);
-  const showOnboarding = useMegaBoxStore((s) => s.showOnboarding);
-  const showLeftMenu = useMegaBoxStore((s) => s.showLeftMenu);
-  const showQuickAccess = useMegaBoxStore((s) => s.showQuickAccess);
-  const pinModal = useMegaBoxStore((s) => s.pinModal);
-  const searchQuery = useMegaBoxStore((s) => s.searchQuery);
-  const sessionState = useMegaBoxStore((s) => s.sessionState);
-  const connectedControllerName = useMegaBoxStore((s) => s.connectedControllerName);
+function closeAllOverlays(store: ReturnType<typeof useMegaBoxStore.getState>) {
+  for (const key of OVERLAY_STACK) {
+    if (isOverlayOpen(store.overlays[key])) store.closeOverlay(key);
+  }
+}
+
+export default function App() {
+  const booted = useMegaBoxStore((s) => s.booted);
+  const bootError = useMegaBoxStore((s) => s.bootError);
+  const route = useMegaBoxStore((s) => s.route);
+  const overlays = useMegaBoxStore((s) => s.overlays);
   const toast = useMegaBoxStore((s) => s.toast);
+  const sessionMessage = useMegaBoxStore((s) => s.sessionMessage);
+  const bootApp = useMegaBoxStore((s) => s.bootApp);
+  const openOverlay = useMegaBoxStore((s) => s.openOverlay);
 
-  const setTab = useMegaBoxStore((s) => s.setTab);
-  const setShowOsk = useMegaBoxStore((s) => s.setShowOsk);
-  const setShowAddGame = useMegaBoxStore((s) => s.setShowAddGame);
-  const setSearchQuery = useMegaBoxStore((s) => s.setSearchQuery);
-  const setShowLeftMenu = useMegaBoxStore((s) => s.setShowLeftMenu);
-  const setShowQuickAccess = useMegaBoxStore((s) => s.setShowQuickAccess);
-  const openPinModal = useMegaBoxStore((s) => s.openPinModal);
-  const kioskSetPin = useMegaBoxStore((s) => s.kioskSetPin);
-  const kioskUnlock = useMegaBoxStore((s) => s.kioskUnlock);
-
-  const [clock, setClock] = useState(formatClock);
-
-  useEffect(() => {
-    void init();
-    const timer = window.setInterval(() => setClock(formatClock()), 30_000);
-    return () => window.clearInterval(timer);
-  }, [init]);
-
-  // Unified 10-foot action dispatcher shared by Rust XInput, HTML5 Gamepad API, and Keyboard
-  const dispatchInputAction = useCallback((action: InputAction, family: ControllerFamily) => {
-    const store = useMegaBoxStore.getState();
-    store.setGlyphFamily(family);
-
-    switch (action) {
-      case "up":
-      case "down":
-      case "left":
-      case "right":
-        moveSpatialFocus(action);
-        break;
-      case "confirm":
-        activateFocusedElement();
-        break;
-      case "back":
-        if (store.pinModal) store.openPinModal(null);
-        else if (store.showOsk) store.setShowOsk(false);
-        else if (store.showAddGame) store.setShowAddGame(false);
-        else if (store.showQuickAccess) store.setShowQuickAccess(false);
-        else if (store.showLeftMenu) store.setShowLeftMenu(false);
-        else if (store.showSettings) store.closeSettings();
-        else if (store.showDetails) store.closeGameDetails();
-        else if (store.activeTab !== "home") store.setTab("home");
-        break;
-      case "menu":
-        store.setShowLeftMenu(!store.showLeftMenu);
-        break;
-      case "quick_access":
-        store.setShowQuickAccess(!store.showQuickAccess);
-        break;
-      case "view_switch":
-        store.setShowOsk(!store.showOsk);
-        break;
-      case "favorite":
-        if (store.selectedGameId && !store.showAddGame && !store.showSettings) {
-          void store.toggleFavorite(store.selectedGameId);
-        }
-        break;
-      case "page_prev":
-        if (store.showDetails || store.showAddGame || store.showSettings || store.showOsk) break;
-        if (store.activeTab === "library") {
-          void store.cycleLibraryTab(-1);
-        } else {
-          store.setTab("library");
-        }
-        break;
-      case "page_next":
-        if (store.showDetails || store.showAddGame || store.showSettings || store.showOsk) break;
-        if (store.activeTab === "library") {
-          void store.cycleLibraryTab(1);
-        } else {
-          store.setTab("library");
-        }
-        break;
-      case "guide_chord":
-        store.setShowLeftMenu(true);
-        break;
+  const topOverlay = React.useMemo(() => {
+    for (const key of OVERLAY_STACK) {
+      if (isOverlayOpen(overlays[key])) return key;
     }
+    return null;
+  }, [overlays]);
+
+  // Boot once, then wire the dual-layer input engine.
+  React.useEffect(() => {
+    void bootApp();
+    const rustBridge = isTauriRuntime()
+      ? (cb: (action: InputAction) => void) => {
+          // Rust daemon events arrive typed; the api layer wraps listen/unlisten.
+          let unlisten: (() => void) | null = null;
+          void api
+            .onGamepadEvent((ev) => {
+              if (ev.kind === "action") cb(ev.action);
+            })
+            .then((fn) => {
+              unlisten = fn;
+            });
+          return () => {
+            unlisten?.();
+          };
+        }
+      : undefined;
+    void startInput(rustBridge);
+    return () => stopInput();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Layer 1: HTML5 Gamepad API 60fps poller (works natively in Windows WebView2 & browsers)
-  useHtml5GamepadPoller(
-    sessionState.status !== "running",
-    dispatchInputAction,
-    useCallback((family: ControllerFamily, name: string) => {
-      useMegaBoxStore.getState().setGlyphFamily(family, name);
-    }, []),
-  );
+  // Central 10-foot action router: overlays first, then view navigation.
+  React.useEffect(() => {
+    return onInputAction((action) => {
+      const store = useMegaBoxStore.getState();
 
-  // Layer 2: Rust native XInput gamepad events + launch session state
-  useEffect(() => {
-    let unlistenGamepad: (() => void) | null = null;
-    let unlistenSession: (() => void) | null = null;
-
-    void api
-      .onGamepadEvent((ev) => {
-        const store = useMegaBoxStore.getState();
-        if (ev.kind === "controller_changed") {
-          store.setGlyphFamily(ev.family, ev.name);
+      switch (action) {
+        case "up":
+        case "down":
+        case "left":
+        case "right": {
+          if (isTextEntryActive()) return; // text inputs own arrows
+          moveFocus(action);
           return;
         }
-        if (ev.kind === "action") {
-          if (claimInputAction(ev.action)) {
-            dispatchInputAction(ev.action, ev.family);
+        case "confirm": {
+          const el = document.activeElement;
+          if (el instanceof HTMLElement && el.classList.contains("bp-focusable")) {
+            el.click();
           }
+          return;
         }
-      })
-      .then((fn) => {
-        unlistenGamepad = fn;
-      });
-
-    void api
-      .onSessionState((ev) => {
-        useMegaBoxStore.getState().setSessionState(ev);
-      })
-      .then((fn) => {
-        unlistenSession = fn;
-      });
-
-    return () => {
-      unlistenGamepad?.();
-      unlistenSession?.();
-    };
-  }, [dispatchInputAction]);
-
-  // Layer 3: Keyboard 10-foot navigation
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const inTextInput =
-        target &&
-        ((target.tagName === "INPUT" && (target as HTMLInputElement).type !== "range") ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT");
-
-      const store = useMegaBoxStore.getState();
-      if (store.glyphFamily !== "keyboard_mouse") {
-        store.setGlyphFamily("keyboard_mouse");
-      }
-
-      if (e.key === "Escape") {
-        e.preventDefault();
-        dispatchInputAction("back", "keyboard_mouse");
-        return;
-      }
-      if (inTextInput) return;
-
-      if (e.key === "ArrowUp") {
-        e.preventDefault();
-        moveSpatialFocus("up");
-      } else if (e.key === "ArrowDown") {
-        e.preventDefault();
-        moveSpatialFocus("down");
-      } else if (e.key === "ArrowLeft") {
-        e.preventDefault();
-        moveSpatialFocus("left");
-      } else if (e.key === "ArrowRight") {
-        e.preventDefault();
-        moveSpatialFocus("right");
-      } else if (e.key === "Enter" || e.key === " ") {
-        const active = document.activeElement as HTMLElement | null;
-        if (!active || active === document.body) {
-          e.preventDefault();
-          activateFocusedElement();
+        case "back": {
+          if (isTextEntryActive()) {
+            (document.activeElement as HTMLElement).blur();
+            return;
+          }
+          for (const key of OVERLAY_STACK) {
+            if (isOverlayOpen(store.overlays[key])) {
+              store.closeOverlay(key);
+              return;
+            }
+          }
+          if (store.route.view === "details" || store.route.view === "settings" || store.route.view === "library") {
+            store.navigate("home");
+          }
+          return;
         }
-      } else if (e.key === "f" || e.key === "F") {
-        dispatchInputAction("favorite", "keyboard_mouse");
-      } else if (e.key === "q" || e.key === "Q") {
-        dispatchInputAction("quick_access", "keyboard_mouse");
-      } else if (e.key === "m" || e.key === "M") {
-        dispatchInputAction("menu", "keyboard_mouse");
-      } else if (e.key === "/") {
-        e.preventDefault();
-        store.setShowOsk(true);
-      } else if (e.key === "[") {
-        dispatchInputAction("page_prev", "keyboard_mouse");
-      } else if (e.key === "]") {
-        dispatchInputAction("page_next", "keyboard_mouse");
+        case "menu": {
+          if (store.overlays.mainMenu) {
+            store.closeOverlay("mainMenu");
+          } else {
+            closeAllOverlays(store);
+            store.openOverlay("mainMenu");
+          }
+          return;
+        }
+        case "quick_access": {
+          if (store.overlays.quickAccess) {
+            store.closeOverlay("quickAccess");
+          } else {
+            closeAllOverlays(store);
+            store.openOverlay("quickAccess");
+          }
+          return;
+        }
+        case "view_switch": {
+          if (topOverlay) return;
+          store.navigate(store.route.view === "library" ? "home" : "library");
+          return;
+        }
+        case "page_prev":
+        case "page_next": {
+          if (topOverlay) return;
+          const delta = action === "page_next" ? 1 : -1;
+          if (store.route.view === "home") {
+            const tabs = ["whats-new", "friends", "recommended"] as const;
+            const idx = tabs.indexOf(store.homeTab);
+            store.setHomeTab(tabs[(idx + delta + tabs.length) % tabs.length]);
+          } else if (store.route.view === "library") {
+            const tabs = ["all", "installed", "favorites", "collections", "custom", "emulated"] as const;
+            const idx = tabs.indexOf(store.libraryTab);
+            store.setLibraryTab(tabs[(idx + delta + tabs.length) % tabs.length]);
+          }
+          return;
+        }
+        default:
+          return;
       }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [dispatchInputAction]);
-
-  // Automatically restore crisp focus whenever the active screen, drawer, or modal changes
-  useEffect(() => {
-    if (loading) return;
-    const raf = window.requestAnimationFrame(() => {
-      ensureScopeFocus(true);
     });
-    return () => window.cancelAnimationFrame(raf);
-  }, [
-    loading,
-    activeTab,
-    showDetails,
-    showLeftMenu,
-    showQuickAccess,
-    showSettings,
-    showAddGame,
-    showOsk,
-    showOnboarding,
-    pinModal,
-  ]);
+    // The router reads fresh state via getState(); topOverlay intentionally excluded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  if (loading) {
+  // When the top overlay closes, hand focus back to the underlying view.
+  const prevTop = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (prevTop.current && !topOverlay) {
+      const raf = requestAnimationFrame(() => focusFirstIn());
+      prevTop.current = topOverlay;
+      return () => cancelAnimationFrame(raf);
+    }
+    prevTop.current = topOverlay;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [topOverlay]);
+
+  if (!booted) {
     return (
-      <div className="h-full flex items-center justify-center bg-[#0e141b] text-sm font-bold tracking-wider uppercase text-[#8e98a6]">
-        Starting MegaBox...
+      <div className="bp-vignette flex h-full items-center justify-center">
+        <div className="text-[18px] font-semibold text-bp-dim">Starting MegaBox…</div>
       </div>
     );
   }
 
+  if (bootError) {
+    return (
+      <div className="bp-vignette flex h-full flex-col items-center justify-center gap-4">
+        <div className="text-[20px] font-bold text-bp-red">MegaBox failed to start</div>
+        <div className="max-w-[560px] text-center text-[15px] text-bp-dim">{bootError}</div>
+      </div>
+    );
+  }
+
+  const showView =
+    route.view === "onboarding" ? (
+      <OnboardingWizard />
+    ) : route.view === "library" ? (
+      <LibraryView />
+    ) : route.view === "details" ? (
+      <GameDetailsView />
+    ) : route.view === "settings" ? (
+      <SettingsView />
+    ) : (
+      <HomeView />
+    );
+
   return (
-    <div
-      data-focus-scope="main"
-      className="h-full flex flex-col bg-[#0e141b] text-[#f3f5f8]"
-    >
-      {/* Slim Steam Big Picture Top Bar */}
-      <header className="h-14 px-10 flex items-center justify-between bg-[#0e141b]/85 border-b border-white/8 backdrop-blur-md z-30 shrink-0">
-        <div className="flex items-center gap-6">
-          <button
-            type="button"
-            data-focusable="true"
-            data-focus-row="topbar"
-            data-testid="open-left-menu-btn"
-            onClick={() => setShowLeftMenu(true)}
-            className="sbp-btn inline-flex items-center gap-2 px-3 py-1.5 bg-[#1b232e] hover:bg-[#263140] text-sm font-extrabold text-white cursor-pointer"
-          >
-            <Menu className="w-4 h-4 text-[#1a9fff]" />
-            <span>MegaBox</span>
-          </button>
-
-          <nav className="flex items-center gap-1" aria-label="Primary">
-            {(
-              [
-                { id: "home", label: "Home" },
-                { id: "library", label: "Library" },
-              ] as const
-            ).map((tab) => {
-              const active = activeTab === tab.id && !showDetails;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  data-focusable="true"
-                  data-focus-row="topbar"
-                  data-testid={`nav-tab-${tab.id}`}
-                  onClick={() => setTab(tab.id)}
-                  className={`sbp-btn relative px-4 py-2 text-sm font-bold transition-colors cursor-pointer ${
-                    active ? "text-white" : "text-[#8e98a6] hover:text-white"
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  {active && (
-                    <span className="absolute inset-x-3 bottom-0 h-[2.5px] bg-[#1a9fff] rounded-t" />
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-
-          <button
-            type="button"
-            data-focusable="true"
-            data-focus-row="topbar"
-            data-testid="topbar-add-game-btn"
-            onClick={() => setShowAddGame(true)}
-            className="sbp-btn inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#232b36] hover:bg-[#2e3847] text-xs font-bold text-[#d4dce6] hover:text-white cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5 text-[#59bf40]" />
-            <span>Add Game</span>
-          </button>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {bootstrap?.kiosk.locked && (
-            <button
-              type="button"
-              data-focusable="true"
-              data-focus-row="topbar"
-              data-testid="kiosk-locked-badge"
-              onClick={() =>
-                openPinModal({ mode: "unlock", reason: "Unlock Kiosk Mode" })
-              }
-              className="sbp-btn inline-flex items-center gap-1.5 px-3 py-1.5 bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-bold cursor-pointer"
-            >
-              <Lock className="w-3.5 h-3.5" />
-              <span>Kiosk Locked</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            data-focusable="true"
-            data-focus-row="topbar"
-            data-testid="open-osk-btn"
-            onClick={() => setShowOsk(true)}
-            className="sbp-btn inline-flex items-center gap-2 px-3.5 py-1.5 bg-[#1b232e] hover:bg-[#263140] text-xs font-semibold text-[#b8c2ce] hover:text-white min-w-[180px] cursor-pointer"
-          >
-            <Search className="w-3.5 h-3.5 text-[#66c0f4]" />
-            <span className="truncate">{searchQuery || "Search..."}</span>
-          </button>
-
-          {connectedControllerName && (
-            <span
-              data-testid="controller-connected-badge"
-              title={connectedControllerName}
-              className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[3px] bg-emerald-500/15 text-emerald-300 text-[11px] font-bold"
-            >
-              <Gamepad2 className="w-3.5 h-3.5" />
-              <span>Controller Ready</span>
-            </span>
-          )}
-
-          <span className="text-xs font-bold text-[#b8c2ce] tabular-nums px-1">{clock}</span>
-
-          <button
-            type="button"
-            data-focusable="true"
-            data-focus-row="topbar"
-            data-testid="open-quick-access-btn"
-            onClick={() => setShowQuickAccess(true)}
-            className="sbp-btn inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#1b232e] hover:bg-[#263140] text-xs font-bold text-white cursor-pointer"
-          >
-            <Sliders className="w-3.5 h-3.5 text-[#66c0f4]" />
-            <span>•••</span>
-          </button>
-        </div>
-      </header>
-
-      {/* Active Game Session Suspend Banner */}
-      {sessionState.status === "running" && (
-        <div
-          data-testid="session-running-banner"
-          className="bg-[#59bf40]/20 border-b border-[#59bf40]/40 px-10 py-1.5 text-xs font-bold text-[#c7f9bb] flex items-center justify-between shrink-0"
-        >
-          <span>
-            Playing {sessionState.game_id} — MegaBox controller input paused while in-game.
-          </span>
-        </div>
-      )}
-
-      {/* Main Steam Big Picture Stage */}
-      <main className="flex-1 min-h-0 overflow-hidden">
-        {showDetails ? (
-          <GameDetailsView />
-        ) : activeTab === "home" ? (
-          <HomeHub />
-        ) : (
-          <LibraryView />
-        )}
-      </main>
-
-      {/* Authentic SteamOS Bottom Legend Bar */}
-      <footer className="h-10 px-10 border-t border-white/8 bg-[#090d12]/95 flex items-center justify-between z-30 shrink-0">
-        <div className="flex items-center gap-3">
-          <GlyphPrompt button="menu" label="Menu" onClick={() => setShowLeftMenu(true)} />
-          <GlyphPrompt button="confirm" label="Select" onClick={() => activateFocusedElement()} />
-          <GlyphPrompt
-            button="back"
-            label="Back"
-            onClick={() => dispatchInputAction("back", "keyboard_mouse")}
-          />
-          <GlyphPrompt
-            button="view_switch"
-            label="Search"
-            onClick={() => setShowOsk(true)}
-          />
-          <GlyphPrompt
-            button="quick_access"
-            label="Quick Access"
-            onClick={() => setShowQuickAccess(true)}
-          />
-        </div>
-        <div className="text-xs text-[#7c8796]">
-          {toast ? (
-            <span data-testid="toast-message" className="text-[#66c0f4] font-bold">
-              {toast}
-            </span>
-          ) : (
-            <span>MegaBox v{bootstrap?.version ?? "0.3.0"}</span>
-          )}
-        </div>
-      </footer>
-
-      {/* SteamOS Slide-overs & Modals */}
-      <LeftMainMenu />
-      <RightQuickAccess />
+    <div className="flex h-full flex-col">
+      <TopStatusBar
+        onOpenSearch={() => {
+          closeAllOverlays(useMegaBoxStore.getState());
+          openOverlay("search");
+        }}
+        onOpenQuickAccess={() => {
+          closeAllOverlays(useMegaBoxStore.getState());
+          openOverlay("quickAccess");
+        }}
+        onOpenProfile={() => {
+          closeAllOverlays(useMegaBoxStore.getState());
+          openOverlay("profile");
+        }}
+        userName="MegaBox"
+        clock=""
+      />
+      <main className="relative min-h-0 flex-1">{showView}</main>
+      <MainMenu />
+      <SearchOverlay />
+      <QuickAccess />
+      <ProfilePanel />
+      <OnScreenKeyboard />
       <AddCustomGameModal />
-      {showSettings && <SettingsView />}
-      {showOnboarding && <OnboardingWizard />}
-      {showOsk && (
-        <OnScreenKeyboard
-          initialValue={searchQuery}
-          onSubmit={(q) => void setSearchQuery(q)}
-          onClose={() => setShowOsk(false)}
-        />
-      )}
-      {pinModal && (
-        <KioskPinModal
-          modal={pinModal}
-          onSubmitPin={async (pin) => {
-            if (pinModal.mode === "set") await kioskSetPin(pin);
-            else await kioskUnlock(pin);
+      <KioskPinModal />
+      {toast ? <Toast message={toast.message} tone={toast.tone} /> : null}
+      {sessionMessage ? (
+        <div
+          className={cx(
+            "bp-pop fixed bottom-20 left-1/2 z-40 -translate-x-1/2 rounded-lg bg-bp-panel px-6 py-3 text-[14px] font-semibold text-bp-dim shadow-xl shadow-black/50",
+          )}
+        >
+          {sessionMessage}
+        </div>
+      ) : null}
+      {route.view !== "onboarding" ? (
+        <BottomBar
+          onMenu={() => {
+            closeAllOverlays(useMegaBoxStore.getState());
+            openOverlay("mainMenu");
           }}
-          onClose={() => openPinModal(null)}
         />
-      )}
+      ) : null}
     </div>
   );
 }

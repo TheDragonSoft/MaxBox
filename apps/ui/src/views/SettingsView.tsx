@@ -1,270 +1,470 @@
-import { useState } from "react";
-import { ArrowLeft, Cpu, FolderOpen, KeyRound, Lock, ShieldCheck } from "lucide-react";
-import type { SecretKey } from "../bindings";
+/**
+ * System Settings: left icon nav (mirroring console settings) with honest,
+ * backend-backed pages on the right.
+ */
+import React from "react";
 import { api } from "../ipc/client";
+import type { DetectedStorefronts, EmulatorProfile_Serialize, MonitorInfo, ScraperProviderInfo } from "../bindings";
 import { useMegaBoxStore } from "../store/useMegaBoxStore";
+import { BpButton, BpToggle, SettingsRow, cx } from "../components/kit";
+import { Icon, type IconName } from "../components/icons";
+import { focusFirstIn } from "../input/focus";
 
-export function SettingsView() {
-  const bootstrap = useMegaBoxStore((s) => s.bootstrap);
-  const scrapers = useMegaBoxStore((s) => s.scrapers);
-  const emulators = useMegaBoxStore((s) => s.emulators);
-  const closeSettings = useMegaBoxStore((s) => s.closeSettings);
-  const saveConfig = useMegaBoxStore((s) => s.saveConfig);
-  const saveScraperSecret = useMegaBoxStore((s) => s.saveScraperSecret);
-  const clearScraperSecret = useMegaBoxStore((s) => s.clearScraperSecret);
-  const saveEmulator = useMegaBoxStore((s) => s.saveEmulator);
-  const openPinModal = useMegaBoxStore((s) => s.openPinModal);
+type SettingsPage =
+  | "system"
+  | "internet"
+  | "storage"
+  | "display"
+  | "power"
+  | "audio"
+  | "controller"
+  | "keyboard"
+  | "customization"
+  | "accessibility"
+  | "notifications"
+  | "friends"
+  | "downloads"
+  | "cloud"
+  | "in-game";
 
-  const [mediaRoot, setMediaRoot] = useState(bootstrap?.config.media_root ?? "");
-  const [steamOverride, setSteamOverride] = useState(bootstrap?.config.steam_root_override ?? "");
-  const [secretInputs, setSecretInputs] = useState<Partial<Record<SecretKey, string>>>({});
+const NAV: Array<{ id: SettingsPage; label: string; icon: IconName }> = [
+  { id: "system", label: "System", icon: "settings" },
+  { id: "internet", label: "Internet", icon: "wifi" },
+  { id: "storage", label: "Storage", icon: "folder" },
+  { id: "display", label: "Display", icon: "monitor" },
+  { id: "power", label: "Power", icon: "power" },
+  { id: "audio", label: "Audio", icon: "volume" },
+  { id: "controller", label: "Controller", icon: "gamepad" },
+  { id: "keyboard", label: "Keyboard", icon: "keyboard" },
+  { id: "customization", label: "Customization", icon: "sliders" },
+  { id: "accessibility", label: "Accessibility", icon: "accessibility" },
+  { id: "notifications", label: "Notifications", icon: "bell" },
+  { id: "friends", label: "Friends & Chat", icon: "users" },
+  { id: "downloads", label: "Downloads", icon: "download" },
+  { id: "cloud", label: "Cloud", icon: "cloud" },
+  { id: "in-game", label: "In Game", icon: "film" },
+];
 
-  if (!bootstrap) return null;
+export default function SettingsView() {
+  const [page, setPage] = React.useState<SettingsPage>("system");
+  const kioskLocked = useMegaBoxStore((s) => s.kiosk.locked);
 
-  const browseFolder = async (setter: (v: string) => void) => {
-    const picked = await api.pickFile("folder");
-    if (picked) setter(picked);
-  };
+  React.useEffect(() => {
+    const raf = requestAnimationFrame(() => focusFirstIn());
+    return () => cancelAnimationFrame(raf);
+  }, [page]);
 
   return (
-    <div
-      data-testid="settings-view"
-      data-focus-scope="modal"
-      className="fixed inset-0 z-40 bg-[#0e141b] overflow-y-auto mb-no-scrollbar px-12 py-8"
-    >
-      <div className="max-w-5xl mx-auto space-y-7 pb-12">
-        <div className="flex items-center justify-between border-b border-white/10 pb-5">
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              data-focusable="true"
-              data-focus-default="true"
-              onClick={closeSettings}
-              className="sbp-btn p-2.5 bg-[#232b36] hover:bg-[#2d3745] text-white cursor-pointer"
-            >
-              <ArrowLeft className="w-5 h-5" />
-            </button>
-            <div>
-              <h1 className="text-2xl font-extrabold text-white">Settings</h1>
-              <p className="text-xs text-[#8e98a6]">
-                Data Dir: {bootstrap.paths.data_dir}{" "}
-                {bootstrap.paths.portable ? "(Portable Mode)" : "(Standard)"}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            data-focusable="true"
-            onClick={() => openPinModal({ mode: "set", reason: "Update 4-symbol Kiosk PIN" })}
-            className="sbp-btn px-4 py-2.5 bg-[#232b36] hover:bg-[#2d3745] text-white inline-flex items-center gap-2 text-xs font-bold cursor-pointer"
-          >
-            <Lock className="w-4 h-4 text-[#66c0f4]" />
-            <span>
-              {bootstrap.kiosk.pin_configured ? "Change Kiosk PIN" : "Configure Kiosk PIN"}
-            </span>
-          </button>
+    <div data-testid="settings-view" data-focus-scope="true" className="flex h-full pb-14">
+      {kioskLocked ? (
+        <div className="absolute left-[320px] right-0 top-0 z-20 bg-bp-red/20 px-8 py-2 text-[14px] font-semibold text-bp-red">
+          Kiosk Mode is active — this session is unlocked for now.
         </div>
+      ) : null}
 
-        {/* Paths & Startup */}
-        <section className="bg-[#161c24] border border-white/10 rounded-[4px] p-6 space-y-5">
-          <div className="flex items-center gap-2 font-extrabold text-sm uppercase tracking-wider text-[#9aa3ae]">
-            <FolderOpen className="w-4 h-4 text-[#66c0f4]" />
-            <span>Library Paths &amp; Windows Integration</span>
-          </div>
+      <nav className="w-[320px] shrink-0 overflow-y-auto bp-scroll bg-bp-raised/80 py-8">
+        {NAV.map((entry) => (
+          <button
+            key={entry.id}
+            type="button"
+            data-testid={`settings-nav-${entry.id}`}
+            onClick={() => setPage(entry.id)}
+            className={cx(
+              "bp-focusable bp-focus-square relative flex w-full items-center gap-4 px-8 py-3 text-left text-[18px] font-medium",
+              page === entry.id
+                ? "bg-gradient-to-r from-bp-blue-deep/70 to-transparent text-white"
+                : "text-bp-dim hover:text-bp-text",
+            )}
+          >
+            <Icon name={entry.icon} size={20} />
+            {entry.label}
+          </button>
+        ))}
+      </nav>
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-[#c7d0db]">Custom Artwork / Media Root</label>
-            <div className="flex gap-2.5">
-              <input
-                value={mediaRoot}
-                onChange={(e) => setMediaRoot(e.target.value)}
-                placeholder={bootstrap.paths.default_media_root}
-                className="flex-1 px-3.5 py-2 rounded-[3px] bg-[#0e141b] border border-white/15 text-sm text-white"
-              />
-              <button
-                type="button"
-                data-focusable="true"
-                onClick={() => void browseFolder(setMediaRoot)}
-                className="sbp-btn px-3.5 py-2 bg-[#232b36] text-white text-xs font-bold cursor-pointer"
-              >
-                Browse
-              </button>
-              <button
-                type="button"
-                data-focusable="true"
-                onClick={() => void saveConfig({ media_root: mediaRoot.trim() || null })}
-                className="sbp-play-btn px-4 py-2 text-xs font-extrabold cursor-pointer"
-              >
-                Save
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-bold text-[#c7d0db]">
-              Steam Install Folder Override (Optional — auto-detected from Windows Registry)
-            </label>
-            <div className="flex gap-2.5">
-              <input
-                value={steamOverride}
-                onChange={(e) => setSteamOverride(e.target.value)}
-                placeholder="C:\\Program Files (x86)\\Steam"
-                className="flex-1 px-3.5 py-2 rounded-[3px] bg-[#0e141b] border border-white/15 text-sm text-white"
-              />
-              <button
-                type="button"
-                data-focusable="true"
-                onClick={() => void browseFolder(setSteamOverride)}
-                className="sbp-btn px-3.5 py-2 bg-[#232b36] text-white text-xs font-bold cursor-pointer"
-              >
-                Browse
-              </button>
-              <button
-                type="button"
-                data-focusable="true"
-                onClick={() =>
-                  void saveConfig({ steam_root_override: steamOverride.trim() || null })
-                }
-                className="sbp-play-btn px-4 py-2 text-xs font-extrabold cursor-pointer"
-              >
-                Save
-              </button>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap gap-6 pt-1 text-sm text-[#d4dce6]">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={bootstrap.config.launch_on_startup}
-                onChange={(e) => void saveConfig({ launch_on_startup: e.target.checked })}
-              />
-              <span>Launch MegaBox on Windows Startup (HKCU Run)</span>
-            </label>
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={bootstrap.config.guide_chord_enabled}
-                onChange={(e) => void saveConfig({ guide_chord_enabled: e.target.checked })}
-              />
-              <span>Enable Guide-button Refocus Chord</span>
-            </label>
-          </div>
-        </section>
-
-        {/* Emulator Profiles */}
-        <section className="bg-[#161c24] border border-white/10 rounded-[4px] p-6 space-y-4">
-          <div className="flex items-center gap-2 font-extrabold text-sm uppercase tracking-wider text-[#9aa3ae]">
-            <Cpu className="w-4 h-4 text-[#66c0f4]" />
-            <span>Emulator Profiles ({emulators.length})</span>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {emulators.map((emu) => (
-              <div
-                key={emu.id}
-                className="p-4 rounded-[3px] bg-[#121821] border border-white/8 space-y-2 text-xs"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-sm text-white">{emu.name}</span>
-                  <span className="inline-flex items-center gap-1 text-[#8e98a6]">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    {emu.kind}
-                  </span>
-                </div>
-                <div className="text-[#9aa3ae] truncate">
-                  Exe: {emu.executable_path ?? "Not configured"}
-                </div>
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <span className="text-[#6f7885] truncate">Args: {emu.default_args}</span>
-                  <button
-                    type="button"
-                    data-focusable="true"
-                    onClick={async () => {
-                      const picked = await api.pickFile("executable");
-                      if (picked) {
-                        await saveEmulator({ ...emu, executable_path: picked });
-                      }
-                    }}
-                    className="sbp-btn px-2.5 py-1 bg-[#232b36] hover:bg-[#303a48] text-white font-bold shrink-0 cursor-pointer"
-                  >
-                    Set .exe
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* BYO-Key Scrapers (Windows Credential Manager) */}
-        <section className="bg-[#161c24] border border-white/10 rounded-[4px] p-6 space-y-4">
-          <div className="flex items-center gap-2 font-extrabold text-sm uppercase tracking-wider text-[#9aa3ae]">
-            <KeyRound className="w-4 h-4 text-[#66c0f4]" />
-            <span>Optional BYO-Key Artwork Scrapers (Windows Credential Manager)</span>
-          </div>
-          <p className="text-xs text-[#8e98a6]">
-            Zero embedded API keys. Optional scraper credentials live strictly in Windows
-            Credential Manager and are never saved to plaintext config files.
-          </p>
-          <div className="space-y-3">
-            {scrapers.map((prov) => (
-              <div
-                key={prov.id}
-                className="p-4 rounded-[3px] bg-[#121821] border border-white/8 space-y-3"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="font-bold text-sm text-white">{prov.name}</div>
-                  <span
-                    className={`text-[11px] font-bold px-2.5 py-0.5 rounded-[2px] ${
-                      prov.status.state === "ready"
-                        ? "bg-emerald-500/20 text-emerald-300"
-                        : "bg-white/8 text-[#8e98a6]"
-                    }`}
-                  >
-                    {prov.status.state === "ready" ? "Ready" : "Not Configured"}
-                  </span>
-                </div>
-                {prov.required_keys.length > 0 && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                    {prov.required_keys.map((sk) => (
-                      <div key={sk} className="flex gap-2">
-                        <input
-                          type="password"
-                          placeholder={sk}
-                          value={secretInputs[sk] ?? ""}
-                          onChange={(e) =>
-                            setSecretInputs((prev) => ({ ...prev, [sk]: e.target.value }))
-                          }
-                          className="flex-1 px-3 py-1.5 rounded-[3px] bg-[#0e141b] border border-white/15 text-xs text-white"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const val = secretInputs[sk] ?? "";
-                            if (val.trim()) {
-                              void saveScraperSecret(sk, val.trim());
-                              setSecretInputs((prev) => ({ ...prev, [sk]: "" }));
-                            }
-                          }}
-                          className="sbp-btn px-3 py-1.5 bg-[#1a9fff]/20 text-[#66c0f4] text-xs font-bold cursor-pointer"
-                        >
-                          Save
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void clearScraperSecret(sk)}
-                          className="sbp-btn px-2.5 py-1.5 bg-[#232b36] hover:bg-rose-500/20 text-xs text-white cursor-pointer"
-                        >
-                          Clear
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
+      <div className="min-w-0 flex-1 overflow-y-auto bp-scroll px-12 py-8">
+        {page === "system" ? <SystemPage /> : null}
+        {page === "display" ? <DisplayPage /> : null}
+        {page === "audio" ? <AudioPage /> : null}
+        {page === "power" ? <PowerPage /> : null}
+        {page === "controller" ? <ControllerPage /> : null}
+        {page === "storage" ? <StoragePage /> : null}
+        {page === "internet" ? <HonestPage title="Internet" note="Network management is handled by the operating system." rows={[["Connection", typeof navigator !== "undefined" && navigator.onLine ? "Connected" : "Offline"]]} /> : null}
+        {page === "keyboard" ? (
+          <HonestPage title="Keyboard" note="The 10-foot on-screen keyboard opens with the search button in the Library toolbar." rows={[["On-screen keyboard", "Available"]]} />
+        ) : null}
+        {page === "customization" ? (
+          <HonestPage title="Customization" note="Theme support ships with the default dark console theme." rows={[["Theme", "MegaBox Dark"]]} />
+        ) : null}
+        {page === "accessibility" ? (
+          <HonestPage title="Accessibility" note="Full-controller navigation is built into every screen; keyboard testing uses arrow keys + Enter + Escape." rows={[["Controller navigation", "Always on"]]} />
+        ) : null}
+        {page === "notifications" ? (
+          <HonestPage title="Notifications" note="Session toasts appear while games launch and exit." rows={[["Session toasts", "Enabled"]]} />
+        ) : null}
+        {page === "friends" ? (
+          <HonestPage title="Friends & Chat" note="Friends & Chat is not part of MegaBox yet." rows={[]} />
+        ) : null}
+        {page === "downloads" ? (
+          <HonestPage title="Downloads" note="Library scans run from System → Rescan Library." rows={[]} />
+        ) : null}
+        {page === "cloud" ? (
+          <HonestPage title="Cloud" note="Cloud sync is not part of MegaBox yet." rows={[]} />
+        ) : null}
+        {page === "in-game" ? (
+          <HonestPage title="In Game" note="The in-game overlay is not available in MegaBox yet." rows={[]} />
+        ) : null}
       </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+function PageTitle({ children }: { children: React.ReactNode }) {
+  return <h1 className="pb-6 text-[28px] font-bold text-bp-text">{children}</h1>;
+}
+
+function SystemPage() {
+  const boot = useMegaBoxStore((s) => s.boot);
+  const showToast = useMegaBoxStore((s) => s.showToast);
+  const refreshConfig = useMegaBoxStore((s) => s.refreshConfig);
+  const [storefronts, setStorefronts] = React.useState<DetectedStorefronts | null>(null);
+  const [scrapers, setScrapers] = React.useState<ScraperProviderInfo[]>([]);
+  const [emulators, setEmulators] = React.useState<EmulatorProfile_Serialize[]>([]);
+
+  React.useEffect(() => {
+    void api.detectStorefronts().then(setStorefronts).catch(() => undefined);
+    void api.getScraperStatuses().then(setScrapers).catch(() => undefined);
+    void api.listEmulators().then(setEmulators).catch(() => undefined);
+  }, []);
+
+  return (
+    <div>
+      <PageTitle>System</PageTitle>
+      <SettingsRow
+        title="MegaBox"
+        description={`Version v${boot?.version ?? "?"} · target ${boot?.target_platform ?? "?"}`}
+      >
+        <CheckForUpdateButton />
+      </SettingsRow>
+      <SettingsRow title="Rescan Library" description="Re-import Steam, Epic, GOG, Xbox and ROM folders into the catalog.">
+        <BpButton
+          testId="settings-rescan-btn"
+          icon="refresh"
+          onClick={() => {
+            void api
+              .scanLibrary()
+              .then((report) => {
+                void refreshConfig();
+                showToast(`Rescan complete: ${report.games_updated} games updated`, "success");
+              })
+              .catch((err: unknown) => showToast(err instanceof Error ? err.message : String(err), "error"));
+          }}
+        >
+          RESCAN LIBRARY
+        </BpButton>
+      </SettingsRow>
+
+      {storefronts ? (
+        <SettingsRow
+          title="Detected Storefronts"
+          description={`${storefronts.steam_roots.length} Steam root${storefronts.steam_roots.length === 1 ? "" : "s"} · Epic ${storefronts.epic_detected ? "detected" : "not found"} · GOG ${storefronts.gog_detected ? "detected" : "not found"}`}
+        />
+      ) : null}
+
+      <h3 className="pb-3 pt-6 text-[18px] font-bold text-bp-text">Scraper Providers</h3>
+      {scrapers.map((provider) => (
+        <SettingsRow
+          key={provider.id}
+          title={provider.name}
+          description={
+            provider.status.state === "ready"
+              ? "Ready"
+              : provider.status.state === "error"
+                ? `Error: ${provider.status.message}`
+                : provider.requires_credentials
+                  ? "API key required"
+                  : "Not configured"
+          }
+        >
+          <span
+            className={cx(
+              "rounded px-2 py-1 text-[12px] font-bold bp-caps",
+              provider.status.state === "ready" ? "bg-bp-green/20 text-bp-green" : "bg-bp-line text-bp-faint",
+            )}
+          >
+            {provider.status.state === "ready" ? "Ready" : "Not configured"}
+          </span>
+        </SettingsRow>
+      ))}
+
+      <h3 className="pb-3 pt-6 text-[18px] font-bold text-bp-text">Emulator Profiles</h3>
+      {emulators.map((emu) => (
+        <SettingsRow
+          key={emu.id}
+          title={emu.name}
+          description={`${emu.kind}${emu.built_in ? " · built-in" : ""} · supports ${emu.supported_extensions.join(", ")}`}
+        />
+      ))}
+    </div>
+  );
+}
+
+function CheckForUpdateButton() {
+  const showToast = useMegaBoxStore((s) => s.showToast);
+  const [busy, setBusy] = React.useState(false);
+  return (
+    <BpButton
+      testId="settings-update-btn"
+      disabled={busy}
+      onClick={() => {
+        setBusy(true);
+        void api
+          .checkForUpdate()
+          .then((result) => {
+            showToast(
+              result.update_available
+                ? `Update available: v${result.latest_version}`
+                : `Up to date (v${result.current_version})`,
+              result.update_available ? "success" : "info",
+            );
+          })
+          .catch((err: unknown) => showToast(err instanceof Error ? err.message : String(err), "error"))
+          .finally(() => setBusy(false));
+      }}
+    >
+      CHECK FOR UPDATE
+    </BpButton>
+  );
+}
+
+function DisplayPage() {
+  const showToast = useMegaBoxStore((s) => s.showToast);
+  const [monitors, setMonitors] = React.useState<MonitorInfo[]>([]);
+  const [fullscreen, setFullscreen] = React.useState<Record<string, boolean>>({});
+
+  React.useEffect(() => {
+    void api
+      .listMonitors()
+      .then((list) => {
+        setMonitors(list);
+        setFullscreen(Object.fromEntries(list.map((m) => [m.id, m.primary])));
+      })
+      .catch((err: unknown) => showToast(err instanceof Error ? err.message : String(err), "error"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div>
+      <PageTitle>Display</PageTitle>
+      {monitors.map((monitor) => (
+        <SettingsRow
+          key={monitor.id}
+          title={monitor.name}
+          description={`${monitor.width}×${monitor.height}${monitor.primary ? " · primary" : ""}`}
+        >
+          <BpToggle
+            checked={fullscreen[monitor.id] ?? false}
+            onChange={(next) => {
+              setFullscreen((cur) => ({ ...cur, [monitor.id]: next }));
+              void api
+                .setFullscreenOnMonitor(monitors.indexOf(monitor), next)
+                .catch((err: unknown) => showToast(err instanceof Error ? err.message : String(err), "error"));
+            }}
+          />
+        </SettingsRow>
+      ))}
+      {monitors.length === 0 ? <p className="text-[15px] text-bp-faint">No monitors detected.</p> : null}
+    </div>
+  );
+}
+
+function AudioPage() {
+  const [volume, setVolume] = React.useState<{ level: number | null; muted: boolean; supported: boolean } | null>(null);
+
+  React.useEffect(() => {
+    void api.getMasterVolume().then(setVolume).catch(() => undefined);
+  }, []);
+
+  if (!volume) return <div><PageTitle>Audio</PageTitle><p className="text-[15px] text-bp-faint">Loading…</p></div>;
+  if (!volume.supported) {
+    return (
+      <div>
+        <PageTitle>Audio</PageTitle>
+        <p className="text-[15px] text-bp-faint">Master volume control is unavailable on this system.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <PageTitle>Audio</PageTitle>
+      <SettingsRow title="Master Volume" description="Applies to the whole console.">
+        <input
+          type="range"
+          min={0}
+          max={100}
+          value={Math.round((volume.level ?? 0) * 100)}
+          onChange={(e) => {
+            const next = { ...volume, level: Number(e.target.value) / 100 };
+            setVolume(next);
+            void api.setMasterVolume(next.level ?? 0, next.muted).then(setVolume).catch(() => undefined);
+          }}
+          className="bp-focusable bp-focus-square h-1.5 w-[320px] cursor-pointer appearance-none rounded-full bg-bp-line accent-bp-blue"
+          aria-label="Master volume"
+        />
+        <span className="w-12 text-right text-[15px] font-semibold text-bp-text">
+          {Math.round((volume.level ?? 0) * 100)}
+        </span>
+      </SettingsRow>
+      <SettingsRow title="Mute" description="Silence all output.">
+        <BpToggle
+          checked={volume.muted}
+          onChange={(muted) => {
+            const next = { ...volume, muted };
+            setVolume(next);
+            void api.setMasterVolume(next.level ?? 0.5, muted).then(setVolume).catch(() => undefined);
+          }}
+        />
+      </SettingsRow>
+    </div>
+  );
+}
+
+function PowerPage() {
+  const showToast = useMegaBoxStore((s) => s.showToast);
+  const [armed, setArmed] = React.useState<"sleep" | "restart" | "shutdown" | "exit_app" | null>(null);
+
+  const fire = (action: "sleep" | "restart" | "shutdown" | "exit_app") => {
+    if (armed !== action) {
+      setArmed(action);
+      return;
+    }
+    setArmed(null);
+    void api
+      .powerAction(action)
+      .then(() => showToast(`${action === "exit_app" ? "Exit" : action} sent`, "info"))
+      .catch((err: unknown) => showToast(err instanceof Error ? err.message : String(err), "error"));
+  };
+
+  const rows: Array<{ action: "sleep" | "restart" | "shutdown" | "exit_app"; label: string; hint: string }> = [
+    { action: "sleep", label: "Sleep", hint: "Suspend the machine." },
+    { action: "restart", label: "Restart", hint: "Reboot the machine." },
+    { action: "shutdown", label: "Shut Down", hint: "Power off the machine." },
+    { action: "exit_app", label: "Exit MegaBox", hint: "Close the console UI." },
+  ];
+
+  return (
+    <div>
+      <PageTitle>Power</PageTitle>
+      {rows.map((row) => (
+        <SettingsRow key={row.action} title={row.label} description={row.hint}>
+          <BpButton tone={armed === row.action ? "danger" : "dark"} onClick={() => fire(row.action)}>
+            {armed === row.action ? "CONFIRM" : row.label.toUpperCase()}
+          </BpButton>
+        </SettingsRow>
+      ))}
+    </div>
+  );
+}
+
+function ControllerPage() {
+  const config = useMegaBoxStore((s) => s.config);
+  const patchConfig = useMegaBoxStore((s) => s.patchConfig);
+  const [pads, setPads] = React.useState<Array<{ index: number; id: string; mapping: string }>>([]);
+
+  React.useEffect(() => {
+    const poll = () => {
+      const list = typeof navigator.getGamepads === "function" ? navigator.getGamepads() : [];
+      setPads(
+        list
+          .filter((p): p is NonNullable<typeof p> => Boolean(p))
+          .map((p) => ({ index: p.index, id: p.id, mapping: p.mapping })),
+      );
+    };
+    poll();
+    const timer = window.setInterval(poll, 2000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  return (
+    <div>
+      <PageTitle>Controller</PageTitle>
+      <SettingsRow
+        title="Guide Chord"
+        description="Enable the controller shortcut that refocuses the console UI."
+      >
+        <BpToggle
+          checked={config?.guide_chord_enabled ?? false}
+          onChange={(next) => void patchConfig({ guide_chord_enabled: next }).catch(() => undefined)}
+        />
+      </SettingsRow>
+      <h3 className="pb-3 pt-6 text-[18px] font-bold text-bp-text">Connected Gamepads</h3>
+      {pads.length === 0 ? (
+        <p className="text-[15px] text-bp-faint">No gamepads connected — plug in a controller and press any button.</p>
+      ) : (
+        pads.map((pad) => (
+          <SettingsRow key={pad.index} title={pad.id} description={`Player ${pad.index + 1} · ${pad.mapping || "standard mapping unknown"}`} />
+        ))
+      )}
+    </div>
+  );
+}
+
+function StoragePage() {
+  const boot = useMegaBoxStore((s) => s.boot);
+  const config = useMegaBoxStore((s) => s.config);
+  const patchConfig = useMegaBoxStore((s) => s.patchConfig);
+  if (!boot || !config) return null;
+  return (
+    <div>
+      <PageTitle>Storage</PageTitle>
+      <SettingsRow title="Media Root" description={config.media_root ?? boot.paths.default_media_root} />
+      <SettingsRow title="Catalog Database" description={boot.paths.db_path} />
+      <SettingsRow title="Portable Mode" description={boot.paths.portable ? "Enabled (portable.txt present)." : "Disabled — data lives in the system data dir."} />
+      <SettingsRow title="Show Hidden Games" description="Include games flagged hidden anywhere in the UI.">
+        <BpToggle
+          checked={config.show_hidden_games}
+          onChange={(next) => void patchConfig({ show_hidden_games: next }).catch(() => undefined)}
+        />
+      </SettingsRow>
+      <SettingsRow title="Video Snaps" description="Play gameplay videos on cards and details.">
+        <BpToggle
+          checked={config.video_snaps_enabled}
+          onChange={(next) => void patchConfig({ video_snaps_enabled: next }).catch(() => undefined)}
+        />
+      </SettingsRow>
+      <SettingsRow title="3D Box Art" description="Unused since the pure Big Picture rebuild — kept for theme compatibility.">
+        <BpToggle
+          checked={config.box_3d_enabled}
+          onChange={(next) => void patchConfig({ box_3d_enabled: next }).catch(() => undefined)}
+        />
+      </SettingsRow>
+    </div>
+  );
+}
+
+function HonestPage({
+  title,
+  note,
+  rows,
+}: {
+  title: string;
+  note: string;
+  rows: Array<[string, string]>;
+}) {
+  return (
+    <div>
+      <PageTitle>{title}</PageTitle>
+      <div className="rounded-lg bg-bp-panel px-8 py-10 text-center">
+        <div className="text-[16px] font-semibold text-bp-text">{note}</div>
+      </div>
+      {rows.map(([label, value]) => (
+        <div className="mt-3">
+          <SettingsRow key={label} title={label} description={value} />
+        </div>
+      ))}
     </div>
   );
 }

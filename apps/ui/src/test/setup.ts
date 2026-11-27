@@ -1,10 +1,25 @@
 import "@testing-library/jest-dom/vitest";
 
-// Prevent noisy jsdom "Not implemented: HTMLCanvasElement.prototype.getContext" stderr
-// while exercising Box3DCanvas's real graceful WebGL-unavailable fallback path.
-if (typeof HTMLCanvasElement !== "undefined") {
-  Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
-    value: () => null,
+// jsdom does not implement scrollIntoView; the spatial focus engine calls it
+// after every focus move, so stub it out for unit tests.
+if (typeof HTMLElement !== "undefined" && typeof HTMLElement.prototype.scrollIntoView !== "function") {
+  Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
+    value: () => {},
+    configurable: true,
+    writable: true,
+  });
+}
+
+// jsdom lacks matchMedia in some environments; guard any future usage.
+if (typeof window !== "undefined" && typeof window.matchMedia !== "function") {
+  Object.defineProperty(window, "matchMedia", {
+    value: () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+    }),
     configurable: true,
   });
 }
