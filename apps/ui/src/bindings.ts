@@ -32,6 +32,12 @@ export const commands = {
 	getScraperStatuses: (options?: InvokeOptions) => __TAURI_INVOKE<ScraperProviderInfo[]>("get_scraper_statuses", undefined, options),
 	setScraperSecret: (key: SecretKey, value: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_scraper_secret", { key, value }, options),
 	clearScraperSecret: (key: SecretKey, options?: InvokeOptions) => __TAURI_INVOKE<null>("clear_scraper_secret", { key }, options),
+	/**
+	 *  Runs the BYO-key scraper providers against one game on demand. This is the
+	 *  explicit user-facing pass for user-supplied API keys; the zero-key sync
+	 *  keeps running automatically in the background.
+	 */
+	scrapeGame: (gameId: string, options?: InvokeOptions) => __TAURI_INVOKE<ScrapeGameReport>("scrape_game", { gameId }, options),
 	launchGame: (gameId: string, targetId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("launch_game", { gameId, targetId }, options),
 	listMonitors: (options?: InvokeOptions) => __TAURI_INVOKE<MonitorInfo[]>("list_monitors", undefined, options),
 	setFullscreenOnMonitor: (monitorIndex: number, fullscreen: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_fullscreen_on_monitor", { monitorIndex, fullscreen }, options),
@@ -104,6 +110,11 @@ export type AppConfig_Deserialize = {
 	xbox_game_roots?: string[],
 	steam_root_override?: string | null,
 	video_snaps_enabled?: boolean,
+	/**
+	 *  Runs the background artwork/metadata sync after import & boot
+	 *  (BYO-key providers when configured, zero-key pipeline otherwise).
+	 */
+	scrape_after_import?: boolean,
 	box_3d_enabled?: boolean,
 };
 
@@ -126,6 +137,11 @@ export type AppConfig_Serialize = {
 	xbox_game_roots: string[],
 	steam_root_override: string | null,
 	video_snaps_enabled: boolean,
+	/**
+	 *  Runs the background artwork/metadata sync after import & boot
+	 *  (BYO-key providers when configured, zero-key pipeline otherwise).
+	 */
+	scrape_after_import: boolean,
 	box_3d_enabled: boolean,
 };
 
@@ -526,10 +542,18 @@ export type PowerAction = "sleep" | "restart" | "shutdown" | "exit_app";
 
 export type ProviderStatus = { state: "ready" } | { state: "not_configured" } | { state: "error"; message: string };
 
-/**  Typed progress event for the automatic zero-key artwork sync. */
+/**  Honest result of one on-demand BYO-key scrape pass for a single game. */
+export type ScrapeGameReport = {
+	metadata_updated: boolean,
+	media_linked: number,
+	providers_used: ScraperProviderId[],
+	warnings: string[],
+};
+
+/**  Typed progress event for the automatic artwork & metadata sync. */
 export type ScrapeProgressEvent = ScrapeProgressEvent_Serialize | ScrapeProgressEvent_Deserialize;
 
-/**  Typed progress event for the automatic zero-key artwork sync. */
+/**  Typed progress event for the automatic artwork & metadata sync. */
 export type ScrapeProgressEvent_Deserialize = {
 	/**  "started" | "complete" */
 	phase: string,
@@ -539,7 +563,7 @@ export type ScrapeProgressEvent_Deserialize = {
 	message?: string | null,
 };
 
-/**  Typed progress event for the automatic zero-key artwork sync. */
+/**  Typed progress event for the automatic artwork & metadata sync. */
 export type ScrapeProgressEvent_Serialize = {
 	/**  "started" | "complete" */
 	phase: string,

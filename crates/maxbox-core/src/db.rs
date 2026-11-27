@@ -503,21 +503,25 @@ impl CatalogDb {
         Ok(game)
     }
 
-    /// Merges scraped metadata into a game while strictly preserving user-locked fields.
+    /// Merges scraped metadata into a game while strictly preserving user-locked
+    /// fields. Returns the game plus whether any field actually changed — locked,
+    /// empty, or identical scrape values count as no change (and skip the write).
     pub fn apply_scraped_metadata(
         &self,
         game_id: &str,
         scraped: &ScrapedMetadata,
-    ) -> Result<Game, DbError> {
+    ) -> Result<(Game, bool), DbError> {
         let mut game = self
             .get_game(game_id)?
             .ok_or_else(|| DbError::NotFound(game_id.to_owned()))?;
+        let mut changed = false;
         if !game.locked_fields.contains(FieldLockMask::TITLE) {
             if let Some(ref t) = scraped.title {
                 let t = t.trim();
                 if !t.is_empty() {
                     game.title = t.to_owned();
                     game.sort_title = compute_sort_title(t);
+                    changed = true;
                 }
             }
         }
@@ -525,12 +529,14 @@ impl CatalogDb {
             && scraped.release_year.is_some()
         {
             game.release_year = scraped.release_year;
+            changed = true;
         }
         if !game.locked_fields.contains(FieldLockMask::DEVELOPER) {
             if let Some(ref d) = scraped.developer {
                 let d = d.trim();
                 if !d.is_empty() {
                     game.developer = Some(d.to_owned());
+                    changed = true;
                 }
             }
         }
@@ -539,6 +545,7 @@ impl CatalogDb {
                 let p = p.trim();
                 if !p.is_empty() {
                     game.publisher = Some(p.to_owned());
+                    changed = true;
                 }
             }
         }
@@ -547,6 +554,7 @@ impl CatalogDb {
                 let desc = desc.trim();
                 if !desc.is_empty() {
                     game.description = Some(desc.to_owned());
+                    changed = true;
                 }
             }
         }
@@ -559,16 +567,20 @@ impl CatalogDb {
                     .collect();
                 if !cleaned.is_empty() {
                     game.genres = cleaned;
+                    changed = true;
                 }
             }
         }
         if !game.locked_fields.contains(FieldLockMask::MAX_PLAYERS) && scraped.max_players.is_some()
         {
             game.max_players = scraped.max_players;
+            changed = true;
         }
-        game.updated_at = Utc::now().timestamp();
-        self.upsert_game(&game)?;
-        Ok(game)
+        if changed {
+            game.updated_at = Utc::now().timestamp();
+            self.upsert_game(&game)?;
+        }
+        Ok((game, changed))
     }
 
     pub fn set_favorite(&self, game_id: &str, favorite: bool) -> Result<(), DbError> {

@@ -48,6 +48,14 @@ test("pure Big Picture flow: Home hero, menu → Library tabs, OSK search, Detai
   await expect(page.getByTestId("toast-message")).toContainText("Default launch version updated");
   if (shotDir) await page.screenshot({ path: `${shotDir}/03-bigpicture-details.png` });
 
+  // Game Properties → BYO-key scrape action
+  await page.getByTestId("details-properties-btn").click();
+  await expect(page.getByTestId("properties-modal")).toBeVisible();
+  await page.getByTestId("props-scrape-btn").click();
+  await expect(page.getByTestId("toast-message")).toContainText("Scrape complete");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("properties-modal")).not.toBeVisible();
+
   // Add a custom PC game from the Library toolbar
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
@@ -90,4 +98,7 @@ test("pure Big Picture flow: Home hero, menu → Library tabs, OSK search, Detai
   }
   await expect(page.getByTestId("settings-view")).toBeVisible();
   if (shotDir) await page.screenshot({ path: `${shotDir}/05-bigpicture-settings.png` });
+
+  // System page exposes the scrape-after-import toggle
+  await expect(page.getByTestId("settings-scrape-after-import-toggle")).toBeVisible();
 });

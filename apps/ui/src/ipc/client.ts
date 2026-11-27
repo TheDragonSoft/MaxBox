@@ -22,6 +22,8 @@ import {
   type MediaAssetKind,
   type MonitorInfo,
   type PowerAction,
+  type ScrapeGameReport,
+  type ScraperProviderId,
   type ScraperProviderInfo,
   type SecretKey,
   type ScrapeProgressEvent,
@@ -85,6 +87,7 @@ export interface MaxBoxApi {
   getScraperStatuses(): Promise<ScraperProviderInfo[]>;
   setScraperSecret(key: SecretKey, value: string): Promise<void>;
   clearScraperSecret(key: SecretKey): Promise<void>;
+  scrapeGame(gameId: string): Promise<ScrapeGameReport>;
   launchGame(gameId: string, targetId: string | null): Promise<void>;
   listMonitors(): Promise<MonitorInfo[]>;
   setFullscreenOnMonitor(monitorIndex: number, fullscreen: boolean): Promise<void>;
@@ -188,6 +191,7 @@ function createMockApi(): MaxBoxApi {
     xbox_game_roots: [],
     steam_root_override: null,
     video_snaps_enabled: true,
+    scrape_after_import: true,
     box_3d_enabled: false,
   };
   let mockPinPlain: string | null = null;
@@ -818,6 +822,23 @@ function createMockApi(): MaxBoxApi {
       enforceUnlocked();
       secretSet.delete(key);
     },
+    async scrapeGame(gameId) {
+      enforceUnlocked();
+      const g = games.find((x) => x.id === gameId);
+      if (!g) throw new Error(`Game not found: ${gameId}`);
+      if (g.id === "switch:unscraped-indie-prototype") {
+        g.release_year ??= 2024;
+        g.developer ??= "Independent Studio";
+        g.description ??= "Untested prototype build rescued by the BYO-key scraper pass.";
+        g.genres = g.genres.length ? g.genres : ["Indie"];
+        customArtworkOverrides[g.id] = {
+          cover: makeMockPoster({ title: "PROTOTYPE", tagline: "SCRAPED · INDIE", c1: "#233a2e", c2: "#0e1512", accent: "#8bd450" }),
+          hero: makeMockHero({ title: "PROTOTYPE", tagline: "SCRAPED · INDIE", c1: "#233a2e", c2: "#0e1512", accent: "#8bd450" }),
+        };
+        return { metadata_updated: true, media_linked: 2, providers_used: ["steam_grid_db", "igdb"] as ScraperProviderId[], warnings: [] };
+      }
+      return { metadata_updated: false, media_linked: 0, providers_used: [] as ScraperProviderId[], warnings: ["No new artwork or metadata found"] };
+    },
     async launchGame(gameId, targetId) {
       for (const cb of sessionListeners) {
         cb({ status: "running", game_id: gameId, target_id: targetId, tracked: true, message: null });
@@ -902,6 +923,7 @@ function createTauriApi(): MaxBoxApi {
     clearScraperSecret: async (k) => {
       await commands.clearScraperSecret(k);
     },
+    scrapeGame: (gameId) => commands.scrapeGame(gameId),
     launchGame: async (gameId, targetId) => {
       await commands.launchGame(gameId, targetId);
     },

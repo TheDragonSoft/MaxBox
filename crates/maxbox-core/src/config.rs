@@ -105,6 +105,9 @@ pub struct AppConfig {
     pub xbox_game_roots: Vec<String>,
     pub steam_root_override: Option<String>,
     pub video_snaps_enabled: bool,
+    /// Runs the background artwork/metadata sync after import & boot
+    /// (BYO-key providers when configured, zero-key pipeline otherwise).
+    pub scrape_after_import: bool,
     pub box_3d_enabled: bool,
 }
 
@@ -125,6 +128,7 @@ impl Default for AppConfig {
             xbox_game_roots: Vec::new(),
             steam_root_override: None,
             video_snaps_enabled: true,
+            scrape_after_import: true,
             box_3d_enabled: true,
         }
     }

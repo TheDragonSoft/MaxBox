@@ -1,10 +1,11 @@
-//! Automatic zero-key artwork & metadata sync.
+//! Automatic artwork & metadata sync.
 //!
 //! Runs in the background (at boot and after every library scan) and walks the
-//! catalog for games that have no media assets at all. For each game it
-//! resolves the title against the public Steam storefront catalog and streams
-//! verified CDN artwork into the Media Root; titles that miss Steam fall back
-//! to the local LaunchBox GamesDB metadata cache. User locks are strictly
+//! catalog for games that have no media assets at all. For each game it first
+//! tries the BYO-key providers the user has configured (SteamGridDB, IGDB,
+//! ScreenScraper, EmuMovies) and otherwise falls back to the zero-key
+//! pipeline: the public Steam storefront catalog for verified CDN artwork,
+//! then the local LaunchBox GamesDB metadata cache. User locks are strictly
 //! honored and per-game failures are collected as warnings — the catalog never
 //! ends up with fabricated artwork.
 
@@ -14,9 +15,13 @@ use std::time::Duration;
 
 use crate::db::CatalogDb;
 use crate::model::ScrapedMetadata;
+use crate::scrapers::game_pipeline::{
+    collect_keyed_outcome, provider_is_configured, KEYED_PROVIDERS,
+};
 use crate::scrapers::launchbox_db::LaunchBoxMetadataCache;
 use crate::scrapers::steam_store::resolve_steam_store;
 use crate::scrapers::{apply_scrape_to_catalog, download_media_asset, ScraperError};
+use crate::secrets::SecretStore;
 
 /// How much work one background pass may do. Repeated boots/rescans resume
 /// where the last pass stopped, so huge libraries fill in over a few runs.
@@ -129,12 +134,14 @@ struct ScrapeJob {
 }
 
 /// Walks the catalog for artless games and fills them in — never holding the
-/// DB lock across an await point.
+/// DB lock across an await point. `secrets = None` (or a store without any
+/// configured provider keys) keeps the pass purely zero-key.
 pub async fn auto_scrape_missing(
     db: Arc<Mutex<CatalogDb>>,
     media_root: PathBuf,
     data_dir: PathBuf,
     http: reqwest::Client,
+    secrets: Option<Arc<dyn SecretStore>>,
     config: AutoScrapeConfig,
 ) -> AutoScrapeSummary {
     let mut summary = AutoScrapeSummary::default();
@@ -192,6 +199,7 @@ pub async fn auto_scrape_missing(
                 media_root.clone(),
                 data_dir.clone(),
                 http.clone(),
+                secrets.clone(),
                 job.clone(),
                 config.request_timeout,
             ));
@@ -201,10 +209,13 @@ pub async fn auto_scrape_missing(
                 Ok(Ok((job_title, updated))) => {
                     summary.artwork_updated += u32::from(updated.artwork);
                     summary.metadata_updated += u32::from(updated.metadata);
+                    for warning in updated.warnings {
+                        summary.warnings.push(format!("{job_title}: {warning}"));
+                    }
                     if !updated.artwork && !updated.metadata {
                         summary
                             .warnings
-                            .push(format!("{job_title}: no zero-key source matched"));
+                            .push(format!("{job_title}: no scrape source matched"));
                     }
                 }
                 Ok(Err((job_title, err))) => {
@@ -224,6 +235,7 @@ pub async fn auto_scrape_missing(
 struct ScrapeGameResult {
     artwork: bool,
     metadata: bool,
+    warnings: Vec<String>,
 }
 
 async fn scrape_one_game(
@@ -231,6 +243,7 @@ async fn scrape_one_game(
     media_root: PathBuf,
     data_dir: PathBuf,
     http: reqwest::Client,
+    secrets: Option<Arc<dyn SecretStore>>,
     job: ScrapeJob,
     timeout: Duration,
 ) -> Result<(String, ScrapeGameResult), (String, ScraperError)> {
@@ -243,7 +256,61 @@ async fn scrape_one_game(
     let mut result = ScrapeGameResult::default();
     let mut local_assets: Vec<(crate::model::MediaAssetKind, String, String)> = Vec::new();
 
-    // A) Steam storefront resolution (artwork candidates + light metadata).
+    // A) BYO-key providers — only when the user has configured credentials.
+    //    One provider failing is just a warning; if the keyed pass yields
+    //    nothing at all, the zero-key fallbacks below still get a chance.
+    if let Some(ref secrets) = secrets {
+        if KEYED_PROVIDERS
+            .iter()
+            .any(|id| provider_is_configured(secrets.as_ref(), *id))
+        {
+            let keyed = collect_keyed_outcome(
+                &scoped,
+                secrets.as_ref(),
+                &title,
+                // The catalog queue carries no ROM filename; providers that
+                // match on it fall back to the title.
+                None,
+                &job.platform_name,
+            )
+            .await;
+            result.warnings.extend(keyed.outcome.warnings);
+            for candidate in keyed.outcome.media {
+                let kind = candidate.kind;
+                let source = candidate.source.clone();
+                match download_media_asset(
+                    &scoped,
+                    &media_root,
+                    &job.platform_name,
+                    &job.game,
+                    &candidate,
+                )
+                .await
+                {
+                    Ok(path) => local_assets.push((kind, path, source)),
+                    Err(err) => result
+                        .warnings
+                        .push(format!("{source}: download failed: {err}")),
+                }
+            }
+            if keyed.outcome.metadata.is_some() || !local_assets.is_empty() {
+                result.metadata = match apply_outcome(
+                    &db,
+                    &job.game.id,
+                    keyed.outcome.metadata.as_ref(),
+                    &local_assets,
+                ) {
+                    Ok(changed) => changed,
+                    Err(err) => return Err((title, err)),
+                };
+                result.artwork = !local_assets.is_empty();
+                return Ok((title, result));
+            }
+            // The keyed pass yielded nothing — fall through to zero-key sources.
+        }
+    }
+
+    // B) Steam storefront resolution (artwork candidates + light metadata).
     match resolve_steam_store(&scoped, &title).await {
         Ok(resolution) => {
             if resolution.app_id.is_some() {
@@ -288,7 +355,7 @@ async fn scrape_one_game(
         return Ok((title, result));
     }
 
-    // B) LaunchBox GamesDB metadata fallback for titles that missed Steam.
+    // C) LaunchBox GamesDB metadata fallback for titles that missed Steam.
     let cache_path = data_dir.join("launchbox_cache.db");
     if cache_path.is_file() {
         let lookup_title = crate::scrapers::steam_store::sanitize_search_title(&title);
@@ -307,8 +374,8 @@ async fn scrape_one_game(
         }
     }
 
-    // C) No zero-key source matched: the game stays honestly artless until a
-    //    provider can cover it — no fabricated artwork, no placeholder files.
+    // D) No source matched: the game stays honestly artless until a provider
+    //    can cover it — no fabricated artwork, no placeholder files.
     Ok((title, result))
 }
 
@@ -346,6 +413,28 @@ mod tests {
     #[test]
     fn summary_starts_empty() {
         let summary = AutoScrapeSummary::default();
+        assert_eq!(summary.examined, 0);
+        assert_eq!(summary.artwork_updated, 0);
+        assert_eq!(summary.metadata_updated, 0);
+        assert!(!summary.metadata_cache_refreshed);
+        assert!(summary.warnings.is_empty());
+    }
+
+    #[tokio::test]
+    async fn none_secrets_pass_on_empty_catalog_is_a_clean_noop() {
+        let db = Arc::new(Mutex::new(
+            CatalogDb::open_in_memory().expect("in-memory db"),
+        ));
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let summary = auto_scrape_missing(
+            db,
+            tmp.path().join("media"),
+            tmp.path().to_path_buf(),
+            reqwest::Client::new(),
+            None,
+            AutoScrapeConfig::default(),
+        )
+        .await;
         assert_eq!(summary.examined, 0);
         assert_eq!(summary.artwork_updated, 0);
         assert_eq!(summary.metadata_updated, 0);

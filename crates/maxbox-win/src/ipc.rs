@@ -25,8 +25,14 @@ use maxbox_core::model::{
     compute_sort_title, Collection, EmulatorProfile, FieldLockMask, Game, GameCard, GameDetails,
     GameMetadataPatch, GameQuery, LaunchSource, LaunchTarget, MediaAsset, MediaAssetKind, Platform,
 };
+use maxbox_core::scrapers::game_pipeline::{
+    collect_keyed_outcome, provider_is_configured, KEYED_PROVIDERS,
+};
 use maxbox_core::scrapers::local_media::index_local_media_root;
-use maxbox_core::scrapers::{list_provider_statuses, ScraperProviderInfo};
+use maxbox_core::scrapers::{
+    apply_scrape_to_catalog, download_media_asset, list_provider_statuses, ScraperProviderId,
+    ScraperProviderInfo,
+};
 use maxbox_core::secrets::{SecretKey, SecretStore};
 use maxbox_core::slugify_id;
 use serde::{Deserialize, Serialize};
@@ -696,7 +702,9 @@ pub fn scan_library(state: State<'_, AppState>, app: AppHandle) -> Result<Import
     report.media_linked += local_linked;
 
     // Zero-action artwork: the background sync fills in every artless game
-    // (Steam storefront CDN + LaunchBox metadata) without any user step.
+    // without any user step (BYO-key providers when configured, zero-key
+    // Steam/LaunchBox pipeline otherwise). No-op when the user turned the
+    // scrape-after-import setting off.
     crate::scrape::spawn_background_artwork_sync(app, 0);
 
     Ok(report)
@@ -747,6 +755,122 @@ pub fn set_scraper_secret(
 pub fn clear_scraper_secret(state: State<'_, AppState>, key: SecretKey) -> Result<(), String> {
     state.enforce_unlocked(KioskAction::OpenSettings)?;
     state.secrets.delete_secret(key).map_err(|e| e.to_string())
+}
+
+/// Honest result of one on-demand BYO-key scrape pass for a single game.
+#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub struct ScrapeGameReport {
+    pub metadata_updated: bool,
+    pub media_linked: u32,
+    pub providers_used: Vec<ScraperProviderId>,
+    pub warnings: Vec<String>,
+}
+
+/// Runs the BYO-key scraper providers against one game on demand. This is the
+/// explicit user-facing pass for user-supplied API keys; the zero-key sync
+/// keeps running automatically in the background.
+#[tauri::command]
+#[specta::specta]
+pub async fn scrape_game(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> Result<ScrapeGameReport, String> {
+    state.enforce_unlocked(KioskAction::EditGame)?;
+
+    // Clone everything needed out of state up front: no borrows or guards are
+    // held across the network awaits below.
+    let db = Arc::clone(&state.db);
+    let secrets = Arc::clone(&state.secrets);
+    // Bounded client so one stalled provider endpoint can never hang the
+    // on-demand pass (60 s total leaves room for large video-snap downloads).
+    let http = reqwest::Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .timeout(std::time::Duration::from_secs(60))
+        .build()
+        .unwrap_or_else(|_| state.http.clone());
+    let media_root = state
+        .config
+        .read()
+        .map_err(|e| e.to_string())?
+        .effective_media_root(&state.paths);
+
+    // Brief DB lock: snapshot the game, platform name, and default-target ROM
+    // file name, then drop the guard before any awaits.
+    let (game, platform_name, rom_filename) = {
+        let guard = db.lock().map_err(|e| e.to_string())?;
+        let details = guard
+            .get_game_details(&game_id)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| format!("Game not found: {game_id}"))?;
+        let target = details
+            .game
+            .default_target_id
+            .clone()
+            .and_then(|id| details.targets.iter().find(|t| t.id == id))
+            .or_else(|| details.targets.first())
+            .cloned();
+        let rom_filename = target.and_then(|t| match t.source {
+            LaunchSource::Emulator { rom_path, .. } => Some(
+                std::path::Path::new(&rom_path)
+                    .file_name()?
+                    .to_string_lossy()
+                    .into_owned(),
+            ),
+            _ => None,
+        });
+        (details.game, details.platform_name, rom_filename)
+    };
+
+    // Honest BYO-key contract: without any configured provider this button is
+    // an explicit error instead of a silent zero-key rerun.
+    let any_keyed = KEYED_PROVIDERS
+        .iter()
+        .any(|id| provider_is_configured(secrets.as_ref(), *id));
+    if !any_keyed {
+        return Err(
+            "No scraper providers are configured — add API keys under System → Scraper Providers"
+                .to_owned(),
+        );
+    }
+
+    let keyed = collect_keyed_outcome(
+        &http,
+        secrets.as_ref(),
+        &game.title,
+        rom_filename.as_deref(),
+        &platform_name,
+    )
+    .await;
+
+    let mut warnings = keyed.outcome.warnings;
+    let mut local_assets: Vec<(MediaAssetKind, String, String)> = Vec::new();
+    for candidate in keyed.outcome.media {
+        let kind = candidate.kind;
+        let source = candidate.source.clone();
+        match download_media_asset(&http, &media_root, &platform_name, &game, &candidate).await {
+            Ok(path) => local_assets.push((kind, path, source)),
+            Err(err) => warnings.push(format!("{source}: download failed: {err}")),
+        }
+    }
+
+    let (metadata_updated, media_linked) = {
+        let guard = db.lock().map_err(|e| e.to_string())?;
+        apply_scrape_to_catalog(
+            &guard,
+            &game_id,
+            keyed.outcome.metadata.as_ref(),
+            &local_assets,
+        )
+        .map_err(|e| e.to_string())?
+    };
+
+    Ok(ScrapeGameReport {
+        metadata_updated,
+        media_linked,
+        providers_used: keyed.providers_used,
+        warnings,
+    })
 }
 
 // ---------- Launch, OS Integration & Updates ----------
@@ -905,6 +1029,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             get_scraper_statuses,
             set_scraper_secret,
             clear_scraper_secret,
+            scrape_game,
             launch_game,
             list_monitors,
             set_fullscreen_on_monitor,

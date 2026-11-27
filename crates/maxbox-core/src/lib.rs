@@ -239,6 +239,7 @@ mod tests {
         cfg.save(settings_path).expect("save toml");
         let loaded = AppConfig::load(settings_path).expect("load toml");
         assert_eq!(loaded, cfg);
+        assert!(loaded.scrape_after_import);
 
         let media_file = resolve_media_file(
             &cfg.effective_media_root(&paths),
@@ -324,7 +325,7 @@ mod tests {
         assert!(edited.locked_fields.contains(FieldLockMask::TITLE));
         assert!(edited.locked_fields.contains(FieldLockMask::RELEASE_YEAR));
 
-        let after_scrape = db
+        let (after_scrape, scrape_wrote) = db
             .apply_scraped_metadata(
                 &g1.id,
                 &ScrapedMetadata {
@@ -335,6 +336,7 @@ mod tests {
                 },
             )
             .expect("scrape merge");
+        assert!(scrape_wrote, "unlocked publisher must count as a write");
         assert_eq!(after_scrape.title, "Zelda: ALttP (Custom)");
         assert_eq!(after_scrape.release_year, Some(1992));
         assert_eq!(

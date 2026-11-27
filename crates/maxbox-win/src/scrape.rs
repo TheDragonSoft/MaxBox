@@ -1,5 +1,7 @@
-//! Background zero-key artwork sync glue: spawns the automatic pass at boot
+//! Background artwork & metadata sync glue: spawns the automatic pass at boot
 //! and after library scans, emitting typed progress events to the 10-foot UI.
+//! The pass uses BYO-key providers when the user configured credentials and
+//! can be disabled entirely via `scrape_after_import`.
 
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -12,7 +14,7 @@ use tauri_specta::Event;
 use crate::ipc::AppState;
 use maxbox_core::scrapers::auto::{auto_scrape_missing, AutoScrapeConfig};
 
-/// Typed progress event for the automatic zero-key artwork sync.
+/// Typed progress event for the automatic artwork & metadata sync.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type, Event)]
 pub struct ScrapeProgressEvent {
     /// "started" | "complete"
@@ -24,8 +26,9 @@ pub struct ScrapeProgressEvent {
 }
 
 /// Spawns the background artwork sync: waits `delay_ms`, then walks every
-/// artless game through the zero-key pipeline (Steam storefront CDN + LaunchBox
-/// metadata cache). Pauses politely while a game session is running and emits
+/// artless game through the scrape pipeline (BYO-key providers when the user
+/// configured credentials, zero-key Steam storefront CDN + LaunchBox metadata
+/// otherwise). Pauses politely while a game session is running and emits
 /// start/complete events for the UI.
 pub fn spawn_background_artwork_sync(app: AppHandle, delay_ms: u64) {
     tauri::async_runtime::spawn(async move {
@@ -37,6 +40,20 @@ pub fn spawn_background_artwork_sync(app: AppHandle, delay_ms: u64) {
 }
 
 async fn run_sync(app: AppHandle) {
+    // Honor the `scrape_after_import` setting: when disabled this pass is a
+    // silent no-op (no events, no network) for both boot and post-scan runs.
+    {
+        let state = app.state::<AppState>();
+        let enabled = state
+            .config
+            .read()
+            .map(|c| c.scrape_after_import)
+            .unwrap_or(true);
+        if !enabled {
+            return;
+        }
+    }
+
     // Defer while a game session owns the screen; retry a few times, then give
     // up until the next scan/boot triggers us again.
     {
@@ -61,7 +78,7 @@ async fn run_sync(app: AppHandle) {
     }
     .emit(&app);
 
-    let (db, media_root, data_dir, http) = {
+    let (db, media_root, data_dir, http, secrets) = {
         let state = app.state::<AppState>();
         let cfg = state.config.read().map(|c| c.clone()).unwrap_or_default();
         (
@@ -69,6 +86,7 @@ async fn run_sync(app: AppHandle) {
             cfg.effective_media_root(&state.paths),
             state.paths.data_dir.clone(),
             state.http.clone(),
+            Some(std::sync::Arc::clone(&state.secrets)),
         )
     }; // state borrow ends here — no guards held across the long network pass
 
@@ -77,6 +95,7 @@ async fn run_sync(app: AppHandle) {
         media_root,
         data_dir.into(),
         http,
+        secrets,
         AutoScrapeConfig::default(),
     )
     .await;

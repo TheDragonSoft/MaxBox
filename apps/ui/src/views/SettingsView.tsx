@@ -129,6 +129,8 @@ function SystemPage() {
   const boot = useMaxBoxStore((s) => s.boot);
   const showToast = useMaxBoxStore((s) => s.showToast);
   const refreshConfig = useMaxBoxStore((s) => s.refreshConfig);
+  const config = useMaxBoxStore((s) => s.config);
+  const patchConfig = useMaxBoxStore((s) => s.patchConfig);
   const [storefronts, setStorefronts] = React.useState<DetectedStorefronts | null>(null);
   const [scrapers, setScrapers] = React.useState<ScraperProviderInfo[]>([]);
   const [emulators, setEmulators] = React.useState<EmulatorProfile_Serialize[]>([]);
@@ -174,6 +176,16 @@ function SystemPage() {
       ) : null}
 
       <h3 className="pb-3 pt-6 text-[18px] font-bold text-bp-text">Scraper Providers</h3>
+      <SettingsRow
+        title="Scrape After Import"
+        description="Run the artwork & metadata sync after library scans and at boot (uses your BYO-key providers when configured)."
+      >
+        <BpToggle
+          testId="settings-scrape-after-import-toggle"
+          checked={config?.scrape_after_import ?? true}
+          onChange={(next) => void patchConfig({ scrape_after_import: next }).catch(() => undefined)}
+        />
+      </SettingsRow>
       {scrapers.map((provider) => (
         <SettingsRow
           key={provider.id}

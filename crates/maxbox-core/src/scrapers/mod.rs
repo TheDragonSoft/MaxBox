@@ -1,6 +1,7 @@
 //! Layered metadata & media scraping pipeline (zero-key baseline + optional BYO-key providers).
 
 pub mod auto;
+pub mod game_pipeline;
 pub mod launchbox_db;
 pub mod local_media;
 pub mod providers;
@@ -215,8 +216,8 @@ pub fn apply_scrape_to_catalog(
 ) -> Result<(bool, u32), DbError> {
     let mut meta_changed = false;
     if let Some(meta) = metadata {
-        db.apply_scraped_metadata(game_id, meta)?;
-        meta_changed = true;
+        let (_, wrote) = db.apply_scraped_metadata(game_id, meta)?;
+        meta_changed = wrote;
     }
     let mut media_count = 0u32;
     for (kind, path, source) in local_assets {

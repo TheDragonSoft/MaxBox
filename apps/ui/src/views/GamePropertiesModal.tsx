@@ -74,6 +74,24 @@ export function GamePropertiesModal({
       await refetch();
     });
 
+  const scrapeNow = () =>
+    withBusy(async () => {
+      const report = await api.scrapeGame(game.id);
+      const summary = `Scrape complete: ${report.media_linked} artwork asset${report.media_linked === 1 ? "" : "s"}, ${
+        report.metadata_updated ? "metadata updated" : "no metadata changes"
+      }`;
+      const shown = report.warnings.slice(0, 2).join(" · ");
+      if (report.warnings.length > 2) {
+        // Honesty doctrine: never silently drop the rest of the provider warnings.
+        console.warn("Scrape warnings:", report.warnings);
+      }
+      showToast(
+        shown ? `${summary} · ${shown}` : summary,
+        // No provider answered: report the pass honestly as a failure.
+        report.providers_used.length === 0 ? "error" : "success",
+      );
+    });
+
   const setTarget = (targetId: string) =>
     withBusy(async () => {
       await api.setDefaultTarget(game.id, targetId);
@@ -117,6 +135,20 @@ export function GamePropertiesModal({
         <div className="min-w-0 flex-1">
           {page === "general" ? (
             <PageBlock title="General">
+              <SettingsRow
+                title="Scrape metadata & artwork"
+                description="Fetch metadata and artwork with your own API keys (SteamGridDB, IGDB, ScreenScraper, EmuMovies). Configure keys under System → Scraper Providers."
+              >
+                <BpButton
+                  testId="props-scrape-btn"
+                  tone="blue"
+                  icon="refresh"
+                  disabled={busy}
+                  onClick={() => void scrapeNow()}
+                >
+                  SCRAPE NOW
+                </BpButton>
+              </SettingsRow>
               <SettingsRow title="Favorite" description="Pin the game to the Favorites shelf.">
                 <BpToggle checked={game.favorite} disabled={busy} onChange={(v) => void setFavorite(v)} />
               </SettingsRow>
