@@ -1,7 +1,9 @@
 name: DevBox Fast CI
 
-# Fast single-pass local CI on devbox-runner (warm Rust/xwin/pnpm/Playwright caches + 14-day artifact retention).
+# Fast single-pass local CI on devbox-runner (warm Rust/xwin/pnpm/Playwright caches).
 # Because `.forgejo/workflows/` exists, Forgejo ignores `.github/workflows/`.
+# Note: Release Windows binaries (NSIS .exe + Portable ZIP) are published via `.github/workflows/release.yml`
+# because Forgejo's artifact blob endpoint currently returns HTTP 500 on offset 0.
 
 on:
   push:
@@ -45,12 +47,4 @@ jobs:
         run: |
           ./tooling/check-windows.sh check
           ./tooling/check-windows.sh build
-          cp "${CARGO_TARGET_DIR}/x86_64-pc-windows-msvc/debug/megabox.exe" ./megabox-win64-debug.exe
-      - name: Upload cross-compiled Windows debug .exe
-        if: always()
-        uses: actions/upload-artifact@v3
-        with:
-          name: megabox-win64-debug-${{ github.run_number }}
-          path: megabox-win64-debug.exe
-          if-no-files-found: ignore
-          retention-days: 14
+          test -s "${CARGO_TARGET_DIR}/x86_64-pc-windows-msvc/debug/megabox.exe"
