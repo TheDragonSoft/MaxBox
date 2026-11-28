@@ -8,6 +8,7 @@ pub mod emulators;
 pub mod importers;
 pub mod kiosk;
 pub mod model;
+pub mod retroachievements;
 pub mod scrapers;
 pub mod secrets;
 
@@ -269,6 +270,48 @@ mod tests {
             Err(KioskError::Locked)
         );
         assert!(require_unlocked(false, KioskAction::PowerShutdown).is_ok());
+    }
+
+    #[test]
+    fn migration_0002_adds_ra_game_id_and_reopen_is_idempotent() {
+        let dir = tempdir().expect("tempdir");
+        let db_path = dir.path().join("catalog.db");
+
+        // First open applies migration 0002 and the ra_game_id column is usable.
+        {
+            let db = CatalogDb::open(&db_path).expect("first open");
+            let game = Game::new("Sonic the Hedgehog", "genesis", 1000).expect("game");
+            db.upsert_game(&game).expect("insert");
+            db.set_ra_game_id(&game.id, Some("14402"))
+                .expect("set ra_game_id");
+            let stored = db.get_game(&game.id).expect("get").expect("present");
+            assert_eq!(stored.ra_game_id.as_deref(), Some("14402"));
+        }
+
+        // Re-opening the same database must not fail (the ALTER TABLE idempotency
+        // case) and the stored mapping survives.
+        let db = CatalogDb::open(&db_path).expect("reopen");
+        let stored = db
+            .get_game("genesis:sonic-the-hedgehog")
+            .expect("get after reopen")
+            .expect("present after reopen");
+        assert_eq!(stored.ra_game_id.as_deref(), Some("14402"));
+        db.set_ra_game_id("genesis:sonic-the-hedgehog", None)
+            .expect("clear ra_game_id");
+        let cleared = db
+            .get_game("genesis:sonic-the-hedgehog")
+            .expect("get cleared")
+            .expect("present");
+        assert_eq!(cleared.ra_game_id, None);
+    }
+
+    #[test]
+    fn set_ra_game_id_errors_for_unknown_game() {
+        let db = CatalogDb::open_in_memory().expect("in-memory db");
+        let err = db
+            .set_ra_game_id("nope:missing", Some("1"))
+            .expect_err("not found");
+        assert!(matches!(err, crate::db::DbError::NotFound(_)));
     }
 
     #[test]

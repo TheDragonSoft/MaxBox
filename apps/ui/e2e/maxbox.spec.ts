@@ -122,6 +122,13 @@ test("pure Big Picture flow: Home hero, menu → Library tabs, OSK search, Detai
   await page.getByTestId("settings-nav-power").click();
   await expect(page.getByTestId("settings-launch-at-startup-toggle")).toBeVisible();
 
+  // Back on System: RetroAchievements credentials (zero-keyring mock) + honest provider state
+  await page.getByTestId("settings-nav-system").click();
+  await page.getByTestId("ra-username-input").fill("couchplayer");
+  await page.getByTestId("ra-api-key-input").fill("mock-ra-key");
+  await page.getByTestId("ra-save-credentials-btn").click();
+  await expect(page.getByTestId("toast-message")).toContainText("RetroAchievements credentials saved");
+
   // Idle 90s (virtual clock) → full-screen attract showcase; any input exits
   await page.clock.runFor(91_000);
   await expect(page.getByTestId("attract-mode-view")).toBeVisible();

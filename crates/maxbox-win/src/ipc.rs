@@ -25,6 +25,10 @@ use maxbox_core::model::{
     compute_sort_title, Collection, EmulatorProfile, FieldLockMask, Game, GameCard, GameDetails,
     GameMetadataPatch, GameQuery, LaunchSource, LaunchTarget, MediaAsset, MediaAssetKind, Platform,
 };
+use maxbox_core::retroachievements::{
+    get_user_game_progress, resolve_ra_game_id, RaError, RaGameListEntry, RaProgressResult,
+    RaProgressState,
+};
 use maxbox_core::scrapers::game_pipeline::{
     collect_keyed_outcome, provider_is_configured, KEYED_PROVIDERS,
 };
@@ -37,6 +41,7 @@ use maxbox_core::secrets::{SecretKey, SecretStore};
 use maxbox_core::slugify_id;
 use serde::{Deserialize, Serialize};
 use specta::Type;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
@@ -51,6 +56,10 @@ pub struct AppState {
     pub input_paused: Arc<AtomicBool>,
     pub guide_chord_enabled: Arc<AtomicBool>,
     pub http: reqwest::Client,
+    /// Session cache for RetroAchievements console game lists (the docs flag
+    /// `API_GetGameList.php` for aggressive caching). Tokio mutex: held across
+    /// the resolve awaits inside `get_ra_progress`.
+    pub ra_list_cache: tokio::sync::Mutex<HashMap<u32, Vec<RaGameListEntry>>>,
 }
 
 impl AppState {
@@ -428,6 +437,7 @@ pub fn add_custom_game(
             last_played_at: None,
             default_target_id: Some(target_id.clone()),
             locked_fields: FieldLockMask(FieldLockMask::TITLE),
+            ra_game_id: None,
             created_at: now,
             updated_at: now,
         },
@@ -909,6 +919,146 @@ pub async fn scrape_game(
     })
 }
 
+/// Sets or clears the manual RetroAchievements game-ID mapping for one game
+/// (`None` clears it so the next progress lookup re-resolves automatically).
+#[tauri::command]
+#[specta::specta]
+pub fn set_game_ra_match(
+    state: State<'_, AppState>,
+    game_id: String,
+    ra_game_id: Option<u32>,
+) -> Result<(), String> {
+    state.enforce_unlocked(KioskAction::EditGame)?;
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    db.set_ra_game_id(&game_id, ra_game_id.map(|id| id.to_string()).as_deref())
+        .map_err(|e| e.to_string())
+}
+
+/// Fetches the mapped user's RetroAchievements progress for one game.
+/// Uses the stored game-ID mapping when present, otherwise auto-resolves the
+/// title against RetroAchievements (and persists that resolution). Missing or
+/// unresolvable mappings are calm states in the result, not errors.
+/// Sanitized RA error text for the UI: reqwest's `Display` embeds the request
+/// URL, and URLs must never reach the UI (even though we send the API key only
+/// via the `X-API-Key` header). Expose the HTTP status or a generic note.
+fn ra_error_message(error: &RaError) -> String {
+    match error {
+        RaError::Http(http) => format!(
+            "RetroAchievements request failed ({})",
+            http.status()
+                .map(|status| status.to_string())
+                .unwrap_or_else(|| "network error".to_owned())
+        ),
+        RaError::Provider(message) => message.clone(),
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn get_ra_progress(
+    state: State<'_, AppState>,
+    game_id: String,
+) -> Result<RaProgressResult, String> {
+    // Clone everything needed out of state up front: no borrows or guards are
+    // held across the network awaits below.
+    let db = Arc::clone(&state.db);
+    let secrets = Arc::clone(&state.secrets);
+    // Bounded client so one stalled RA endpoint can never hang the command
+    // (RA responses are small JSON, so a 30 s total is generous).
+    let http = reqwest::Client::builder()
+        .connect_timeout(std::time::Duration::from_secs(10))
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .unwrap_or_else(|_| state.http.clone());
+
+    // Honest BYO-key contract: progress is only available with both mapped
+    // credentials configured, otherwise this stays a calm "not configured".
+    let ra_user = secrets
+        .get_secret(SecretKey::RetroAchievementsUser)
+        .map_err(|e| e.to_string())?
+        .map(|v| v.trim().to_owned())
+        .filter(|v| !v.is_empty());
+    let ra_key = secrets
+        .get_secret(SecretKey::RetroAchievementsApiKey)
+        .map_err(|e| e.to_string())?
+        .map(|v| v.trim().to_owned())
+        .filter(|v| !v.is_empty());
+    let (Some(ra_user), Some(ra_key)) = (ra_user, ra_key) else {
+        return Ok(RaProgressResult {
+            state: RaProgressState::NotConfigured,
+            message: None,
+            progress: None,
+        });
+    };
+
+    // Brief DB lock: snapshot the game title, platform name, and any persisted
+    // RA mapping, then drop the guard before the network awaits.
+    let (title, platform_name, stored_ra_game_id) = {
+        let guard = db.lock().map_err(|e| e.to_string())?;
+        let details = guard
+            .get_game_details(&game_id)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| format!("Game not found: {game_id}"))?;
+        (
+            details.game.title,
+            details.platform_name,
+            details.game.ra_game_id,
+        )
+    };
+
+    let ra_game_id = match stored_ra_game_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .and_then(|s| s.parse::<u32>().ok())
+    {
+        Some(id) => id,
+        None => {
+            let mut list_cache = state.ra_list_cache.lock().await;
+            match resolve_ra_game_id(&http, &ra_key, &platform_name, &title, &mut list_cache).await
+            {
+                Ok(Some(id)) => {
+                    // Persist the auto-resolved mapping (brief lock) so the
+                    // next details open doesn't re-resolve; the user can
+                    // correct it via `set_game_ra_match`.
+                    let guard = db.lock().map_err(|e| e.to_string())?;
+                    guard
+                        .set_ra_game_id(&game_id, Some(&id.to_string()))
+                        .map_err(|e| e.to_string())?;
+                    id
+                }
+                Ok(None) => {
+                    return Ok(RaProgressResult {
+                        state: RaProgressState::NoMatch,
+                        message: None,
+                        progress: None,
+                    });
+                }
+                Err(e) => {
+                    return Ok(RaProgressResult {
+                        state: RaProgressState::Error,
+                        message: Some(ra_error_message(&e)),
+                        progress: None,
+                    });
+                }
+            }
+        }
+    };
+
+    match get_user_game_progress(&http, &ra_user, &ra_key, ra_game_id).await {
+        Ok(progress) => Ok(RaProgressResult {
+            state: RaProgressState::Progress,
+            message: None,
+            progress: Some(progress),
+        }),
+        Err(e) => Ok(RaProgressResult {
+            state: RaProgressState::Error,
+            message: Some(ra_error_message(&e)),
+            progress: None,
+        }),
+    }
+}
+
 // ---------- Launch, OS Integration & Updates ----------
 
 #[tauri::command]
@@ -1067,6 +1217,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             set_scraper_secret,
             clear_scraper_secret,
             scrape_game,
+            get_ra_progress,
+            set_game_ra_match,
             launch_game,
             list_monitors,
             set_fullscreen_on_monitor,

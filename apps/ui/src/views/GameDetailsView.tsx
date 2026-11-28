@@ -1,10 +1,10 @@
 /**
  * Game Details: cinematic hero header, play/stats row, and the
- * ACTIVITY / YOUR STUFF / COMMUNITY / GAME INFO rails.
+ * ACTIVITY / YOUR STUFF / ACHIEVEMENTS / COMMUNITY / GAME INFO rails.
  */
 import React from "react";
 import { api } from "../ipc/client";
-import type { GameDetails_Serialize } from "../bindings";
+import type { GameDetails_Serialize, RaAchievementChip, RaProgressResult } from "../bindings";
 import { useMaxBoxStore } from "../store/useMaxBoxStore";
 import {
   BpButton,
@@ -22,7 +22,7 @@ import { VideoSnap } from "../components/VideoSnap";
 import { focusFirstIn } from "../input/focus";
 import { GamePropertiesModal } from "./GamePropertiesModal";
 
-type DetailsTab = "activity" | "your-stuff" | "community" | "game-info";
+type DetailsTab = "activity" | "your-stuff" | "achievements" | "community" | "game-info";
 
 export default function GameDetailsView() {
   const gameId = useMaxBoxStore((s) => s.route.gameId);
@@ -192,6 +192,7 @@ export default function GameDetailsView() {
             tabs={[
               { id: "activity", label: "Activity" },
               { id: "your-stuff", label: "Your Stuff" },
+              { id: "achievements", label: "Achievements" },
               { id: "community", label: "Community" },
               { id: "game-info", label: "Game Info" },
             ]}
@@ -211,6 +212,7 @@ export default function GameDetailsView() {
               onPickArtwork={(kind) => void pickArtwork(kind)}
             />
           ) : null}
+          {tab === "achievements" ? <RaAchievements gameId={game.id} /> : null}
           {tab === "community" ? (
             <div className="rounded-lg bg-bp-panel px-8 py-12 text-center">
               <div className="text-[18px] font-semibold text-bp-text">Community features are not part of MaxBox yet.</div>
@@ -392,6 +394,188 @@ function Row({ label, hint, control }: { label: string; hint: string; control: R
         <div className="text-[13px] text-bp-faint">{hint}</div>
       </div>
       {control}
+    </div>
+  );
+}
+
+function RaAchievements({ gameId }: { gameId: string }) {
+  const showToast = useMaxBoxStore((s) => s.showToast);
+  const [loading, setLoading] = React.useState(true);
+  const [result, setResult] = React.useState<RaProgressResult | null>(null);
+  const [matchId, setMatchId] = React.useState("");
+  const [fetchTick, setFetchTick] = React.useState(0);
+
+  // Fetched only while this tab is mounted (tab switch unmounts it), so
+  // opening the Achievements tab is the only thing that pays for the lookup.
+  React.useEffect(() => {
+    let cancelled = false;
+    setMatchId("");
+    setLoading(true);
+    void api
+      .getRaProgress(gameId)
+      .then((next) => {
+        if (!cancelled) setResult(next);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setResult({
+            state: "error",
+            message: err instanceof Error ? err.message : String(err),
+            progress: null,
+          });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [gameId, fetchTick]);
+
+  const reload = React.useCallback(() => setFetchTick((tick) => tick + 1), []);
+
+  const saveMatch = async () => {
+    // Honesty: garbage input must never silently CLEAR the stored match while
+    // reporting success — require a real, positive numeric game ID.
+    const raw = matchId.trim();
+    if (!/^\d+$/.test(raw) || Number(raw) === 0) {
+      showToast("Enter a numeric RetroAchievements game ID", "error");
+      return;
+    }
+    try {
+      await api.setGameRaMatch(gameId, Number(raw));
+      showToast("RetroAchievements match saved", "success");
+      reload();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : String(err), "error");
+    }
+  };
+
+  // A wrong auto-match must stay correctable even in the progress state, so
+  // the correction row is shared by the error/no-match and progress branches.
+  const matchCorrection = (
+    <div className="mt-4 flex max-w-[560px] items-center gap-3">
+      <BpButton tone="dark" testId="ra-set-match-btn" onClick={() => void saveMatch()}>
+        SET MATCH BY ID
+      </BpButton>
+      <input
+        type="text"
+        data-testid="ra-match-id-input"
+        value={matchId}
+        onChange={(e) => setMatchId(e.target.value)}
+        placeholder="RetroAchievements game ID"
+        aria-label="RetroAchievements game ID"
+        className="bp-focusable bp-focus-square w-full rounded-md bg-[#2c3540] px-4 py-2.5 text-[14px] text-bp-text placeholder:text-bp-faint"
+      />
+    </div>
+  );
+
+  if (loading || result === null) {
+    return (
+      <div data-testid="ra-panel" className="text-[16px] text-bp-faint">
+        Checking RetroAchievements…
+      </div>
+    );
+  }
+
+  if (result.state === "not_configured") {
+    return (
+      <div data-testid="ra-panel" className="rounded-lg bg-bp-panel px-8 py-12 text-center">
+        <div className="text-[18px] font-semibold text-bp-text">RetroAchievements is not configured yet.</div>
+        <p className="mt-2 text-[14px] text-bp-faint">
+          Add your username and Web API key under System → RetroAchievements.
+        </p>
+      </div>
+    );
+  }
+
+  if (result.state === "no_match" || result.state === "error") {
+    const headline =
+      result.state === "error"
+        ? result.message
+          ? `RetroAchievements lookup failed: ${result.message}`
+          : "RetroAchievements lookup failed."
+        : "No RetroAchievements match found for this game yet.";
+    const subline =
+      result.state === "error"
+        ? "Set or clear the RetroAchievements game ID below, then try again."
+        : "Achievements appear automatically once the game is matched.";
+    return (
+      <div data-testid="ra-panel">
+        <div className="rounded-lg bg-bp-panel px-8 py-12 text-center">
+          <div className="text-[18px] font-semibold text-bp-text">{headline}</div>
+          <p className="mt-2 text-[14px] text-bp-faint">{subline}</p>
+        </div>
+        {matchCorrection}
+      </div>
+    );
+  }
+
+  const progress = result.progress;
+  if (!progress) {
+    return (
+      <div data-testid="ra-panel" className="rounded-lg bg-bp-panel px-8 py-12 text-center">
+        <div className="text-[18px] font-semibold text-bp-text">No achievement data is available for this game.</div>
+      </div>
+    );
+  }
+
+  const earnedPoints = progress.chips.reduce((sum, chip) => (chip.earned ? sum + chip.points : sum), 0);
+
+  return (
+    <div data-testid="ra-panel" className="max-w-[1100px]">
+      <div className="text-[16px] font-semibold text-bp-text">
+        Earned <span className="font-bold text-bp-green">{progress.earned_achievements}</span> of{" "}
+        {progress.total_achievements} · <span className="font-bold text-bp-green">{earnedPoints}</span> points
+      </div>
+      <div className="mt-5 grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-4">
+        {progress.chips.map((chip) => (
+          <RaChip key={chip.id} chip={chip} />
+        ))}
+      </div>
+      {matchCorrection}
+    </div>
+  );
+}
+
+function RaChip({ chip }: { chip: RaAchievementChip }) {
+  const [badgeFailed, setBadgeFailed] = React.useState(false);
+  const showBadge = chip.badge_url !== null && !badgeFailed;
+  return (
+    <div data-testid={`ra-chip-${chip.id}`} title={chip.description} className="min-w-0">
+      <div className="relative h-[64px] w-[64px]">
+        {showBadge ? (
+          <img
+            src={chip.badge_url ?? undefined}
+            alt=""
+            onError={() => setBadgeFailed(true)}
+            className={
+              chip.earned
+                ? "h-[64px] w-[64px] rounded-md object-cover"
+                : "h-[64px] w-[64px] rounded-md object-cover opacity-40 grayscale"
+            }
+          />
+        ) : (
+          <div
+            className={cx(
+              "flex h-[64px] w-[64px] items-center justify-center rounded-md bg-[#2c3540]",
+              chip.earned ? "text-bp-green" : "text-bp-faint opacity-40 grayscale",
+            )}
+          >
+            <Icon name="gamepad" size={30} />
+          </div>
+        )}
+        {chip.earned ? null : (
+          <div className="pointer-events-none absolute bottom-1 right-1 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-black/70 text-bp-faint">
+            <Icon name="lock" size={11} />
+          </div>
+        )}
+      </div>
+      <div className="mt-1.5 truncate text-[12px] font-semibold text-bp-text">{chip.title}</div>
+      <div className={cx("mt-0.5 text-[11px] bp-caps", chip.earned ? "text-bp-green" : "text-bp-faint")}>
+        {chip.points} PTS
+      </div>
     </div>
   );
 }

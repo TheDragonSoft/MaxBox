@@ -289,6 +289,8 @@ pub struct Game {
     pub last_played_at: Option<i64>,
     pub default_target_id: Option<String>,
     pub locked_fields: FieldLockMask,
+    /// RetroAchievements game ID mapping (migration 0002); `None` when unmapped.
+    pub ra_game_id: Option<String>,
     #[specta(type = f64)]
     pub created_at: i64,
     #[specta(type = f64)]
@@ -322,6 +324,7 @@ impl Game {
             last_played_at: None,
             default_target_id: None,
             locked_fields: FieldLockMask::empty(),
+            ra_game_id: None,
             created_at: now_ts,
             updated_at: now_ts,
         })

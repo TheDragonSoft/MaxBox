@@ -22,6 +22,10 @@ import {
   type MediaAssetKind,
   type MonitorInfo,
   type PowerAction,
+  type RaAchievementChip,
+  type RaGameProgress,
+  type RaProgressResult,
+  type RaProgressState,
   type ScrapeGameReport,
   type ScraperProviderId,
   type ScraperProviderInfo,
@@ -90,6 +94,8 @@ export interface MaxBoxApi {
   setScraperSecret(key: SecretKey, value: string): Promise<void>;
   clearScraperSecret(key: SecretKey): Promise<void>;
   scrapeGame(gameId: string): Promise<ScrapeGameReport>;
+  getRaProgress(gameId: string): Promise<RaProgressResult>;
+  setGameRaMatch(gameId: string, raGameId: number | null): Promise<void>;
   launchGame(gameId: string, targetId: string | null): Promise<void>;
   listMonitors(): Promise<MonitorInfo[]>;
   setFullscreenOnMonitor(monitorIndex: number, fullscreen: boolean): Promise<void>;
@@ -177,6 +183,63 @@ function slugifyMock(platform: string, title: string): string {
   return `${clean(platform)}:${clean(title)}`;
 }
 
+/* --- RetroAchievements mock data (procedural, clearly local — no real RA data) --- */
+
+function raProgressResult(state: RaProgressState, progress: RaGameProgress | null): RaProgressResult {
+  return { state, message: null, progress };
+}
+
+function mockRaChip(
+  id: number,
+  title: string,
+  description: string,
+  points: number,
+  earned: boolean,
+  dateEarned: string | null,
+): RaAchievementChip {
+  // badge_url stays null: the mock never fabricates badge assets.
+  return { id, title, description, points, earned, date_earned: dateEarned, badge_url: null };
+}
+
+const MOCK_RA_PROGRESS: Record<string, RaGameProgress> = {
+  "windows:the-witcher-3-wild-hunt": {
+    game_id: 1001,
+    title: "The Witcher 3: Wild Hunt",
+    total_achievements: 46,
+    earned_achievements: 30,
+    chips: [
+      mockRaChip(1, "Killed a Fiend", "Defeat a fiend in the wilds of Velen.", 10, true, "2026-11-20 14:02:11"),
+      mockRaChip(2, "Ashes to Ashes", "Complete the Velen story arc.", 10, true, "2026-11-21 09:14:37"),
+      mockRaChip(3, "Assassin of Kings", "Finish the second act of the main story.", 25, true, "2026-11-22 21:05:12"),
+      mockRaChip(4, "Weatherman", "Cast each of the five witcher signs at least once.", 5, true, "2026-11-23 11:48:29"),
+      mockRaChip(5, "Gwent Grandmaster", "Beat every gwent player in the Northern Kingdoms.", 50, true, "2026-11-24 16:30:00"),
+      mockRaChip(6, "Monster Hunter", "Complete a contract from every notice board.", 25, true, "2026-11-25 08:19:54"),
+      mockRaChip(7, "Card Collector", "Acquire every gwent card in the base game.", 50, false, null),
+      mockRaChip(8, "Mutant", "Unlock every mutation slot.", 25, false, null),
+      mockRaChip(9, "Walked the Path", "Reach experience level 50.", 100, false, null),
+      mockRaChip(10, "The Witcher", "Complete the main story on any difficulty.", 100, false, null),
+    ],
+  },
+  "snes:chrono-trigger": {
+    game_id: 1002,
+    title: "Chrono Trigger",
+    total_achievements: 39,
+    earned_achievements: 24,
+    chips: [
+      mockRaChip(1, "Millennial Fair Champion", "Win the soda-chugging contest at the fair.", 5, true, "2026-11-26 12:00:45"),
+      mockRaChip(2, "Off to 600 AD", "Travel to the Middle Ages for the first time.", 10, true, "2026-11-26 13:22:10"),
+      mockRaChip(3, "Knight of Guardia", "Recruit Frog to the party.", 10, true, "2026-11-26 18:41:33"),
+      mockRaChip(4, "Robo Rebooted", "Repair Robo in the Proto Dome.", 10, true, "2026-11-27 09:15:02"),
+      mockRaChip(5, "Strongest of the Braves", "Recruit Ayla after the Dactyl nest.", 10, true, "2026-11-27 14:07:19"),
+      mockRaChip(6, "Jet Bike Veteran", "Beat Johnny's jet-bike race without crashing.", 15, true, "2026-11-27 19:52:40"),
+      mockRaChip(7, "Dream Team", "Recruit every playable character.", 25, false, null),
+      mockRaChip(8, "Rainbow Blade", "Forge the Rainbow sword from the Rainbow Shell.", 25, false, null),
+      mockRaChip(9, "Time Courier", "Complete every optional side quest across the eras.", 50, false, null),
+      mockRaChip(10, "Lavos Slayer", "Defeat Lavos and save the timeline.", 100, false, null),
+    ],
+  },
+};
+
 function createMockApi(): MaxBoxApi {
   let config: AppConfig_Serialize = {
     media_root: null,
@@ -235,6 +298,7 @@ function createMockApi(): MaxBoxApi {
       last_played_at: 1764100000,
       default_target_id: "steam:292030",
       locked_fields: 0,
+      ra_game_id: null,
       created_at: 1764000000,
       updated_at: 1764100000,
     },
@@ -255,6 +319,7 @@ function createMockApi(): MaxBoxApi {
       last_played_at: 1764099000,
       default_target_id: "epic:minos",
       locked_fields: 0,
+      ra_game_id: null,
       created_at: 1764000300,
       updated_at: 1764099000,
     },
@@ -275,6 +340,7 @@ function createMockApi(): MaxBoxApi {
       last_played_at: 1764097000,
       default_target_id: "custom:windows-celeste",
       locked_fields: 0,
+      ra_game_id: null,
       created_at: 1764000350,
       updated_at: 1764097000,
     },
@@ -295,6 +361,7 @@ function createMockApi(): MaxBoxApi {
       last_played_at: 1764095000,
       default_target_id: "rom:snes-chrono-usa",
       locked_fields: 0,
+      ra_game_id: null,
       created_at: 1764000100,
       updated_at: 1764095000,
     },
@@ -315,6 +382,7 @@ function createMockApi(): MaxBoxApi {
       last_played_at: 1764090000,
       default_target_id: "rom:ps1-ff7-m3u",
       locked_fields: 0,
+      ra_game_id: null,
       created_at: 1764000200,
       updated_at: 1764090000,
     },
@@ -335,6 +403,7 @@ function createMockApi(): MaxBoxApi {
       last_played_at: 1764080000,
       default_target_id: "rom:snes-smk-usa",
       locked_fields: 0,
+      ra_game_id: null,
       created_at: 1764000400,
       updated_at: 1764080000,
     },
@@ -355,6 +424,7 @@ function createMockApi(): MaxBoxApi {
       last_played_at: null,
       default_target_id: "rom:gc-mp-usa",
       locked_fields: 0,
+      ra_game_id: null,
       created_at: 1764000500,
       updated_at: 1764000500,
     },
@@ -375,6 +445,7 @@ function createMockApi(): MaxBoxApi {
       last_played_at: null,
       default_target_id: "rom:switch-proto",
       locked_fields: 0,
+      ra_game_id: null,
       created_at: 1764000600,
       updated_at: 1764000600,
     },
@@ -641,6 +712,7 @@ function createMockApi(): MaxBoxApi {
         last_played_at: null,
         default_target_id: targetId,
         locked_fields: 1,
+        ra_game_id: null,
         created_at: now,
         updated_at: now,
       };
@@ -832,6 +904,7 @@ function createMockApi(): MaxBoxApi {
         { id: "igdb", name: "IGDB (Twitch API)", requires_credentials: true, required_keys: ["igdb_client_id", "igdb_client_secret"], status: has("igdb_client_id", "igdb_client_secret") },
         { id: "screen_scraper", name: "ScreenScraper", requires_credentials: true, required_keys: ["screen_scraper_dev_id", "screen_scraper_dev_password", "screen_scraper_user", "screen_scraper_password"], status: has("screen_scraper_dev_id", "screen_scraper_dev_password", "screen_scraper_user", "screen_scraper_password") },
         { id: "emu_movies", name: "EmuMovies", requires_credentials: true, required_keys: ["emu_movies_user", "emu_movies_password"], status: has("emu_movies_user", "emu_movies_password") },
+        { id: "retro_achievements", name: "RetroAchievements", requires_credentials: true, required_keys: ["retro_achievements_user", "retro_achievements_api_key"], status: has("retro_achievements_user", "retro_achievements_api_key") },
       ];
     },
     async setScraperSecret(key, value) {
@@ -858,6 +931,18 @@ function createMockApi(): MaxBoxApi {
         return { metadata_updated: true, media_linked: 2, providers_used: ["steam_grid_db", "igdb"] as ScraperProviderId[], warnings: [] };
       }
       return { metadata_updated: false, media_linked: 0, providers_used: [] as ScraperProviderId[], warnings: ["No new artwork or metadata found"] };
+    },
+    async getRaProgress(gameId) {
+      if (!secretSet.has("retro_achievements_user") || !secretSet.has("retro_achievements_api_key")) {
+        return raProgressResult("not_configured", null);
+      }
+      const progress = MOCK_RA_PROGRESS[gameId];
+      if (!progress) return raProgressResult("no_match", null);
+      return raProgressResult("progress", progress);
+    },
+    async setGameRaMatch() {
+      enforceUnlocked();
+      // No-op success: the mock catalog has no RA match column to persist.
     },
     async launchGame(gameId, targetId) {
       for (const cb of sessionListeners) {
@@ -945,6 +1030,10 @@ function createTauriApi(): MaxBoxApi {
       await commands.clearScraperSecret(k);
     },
     scrapeGame: (gameId) => commands.scrapeGame(gameId),
+    getRaProgress: (gameId) => commands.getRaProgress(gameId),
+    setGameRaMatch: async (gameId, raGameId) => {
+      await commands.setGameRaMatch(gameId, raGameId);
+    },
     launchGame: async (gameId, targetId) => {
       await commands.launchGame(gameId, targetId);
     },

@@ -20,6 +20,8 @@ pub enum SecretKey {
     ScreenScraperPassword,
     EmuMoviesUser,
     EmuMoviesPassword,
+    RetroAchievementsUser,
+    RetroAchievementsApiKey,
 }
 
 impl SecretKey {
@@ -34,6 +36,8 @@ impl SecretKey {
             Self::ScreenScraperPassword => "screenscraper_password",
             Self::EmuMoviesUser => "emumovies_user",
             Self::EmuMoviesPassword => "emumovies_password",
+            Self::RetroAchievementsUser => "retroachievements_user",
+            Self::RetroAchievementsApiKey => "retroachievements_api_key",
         }
     }
 }

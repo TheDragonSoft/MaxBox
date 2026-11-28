@@ -2180,7 +2180,7 @@ dependencies = [
 
 [[package]]
 name = "maxbox"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "chrono",
  "gilrs",
@@ -2204,7 +2204,7 @@ dependencies = [
 
 [[package]]
 name = "maxbox-core"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "argon2",
  "chrono",

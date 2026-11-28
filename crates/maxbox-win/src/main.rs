@@ -60,6 +60,7 @@ fn main() {
         input_paused: Arc::clone(&input_paused),
         guide_chord_enabled: Arc::clone(&guide_chord_enabled),
         http: reqwest::Client::new(),
+        ra_list_cache: tokio::sync::Mutex::new(std::collections::HashMap::new()),
     };
 
     let specta = specta_builder();

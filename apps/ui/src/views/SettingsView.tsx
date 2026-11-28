@@ -134,12 +134,35 @@ function SystemPage() {
   const [storefronts, setStorefronts] = React.useState<DetectedStorefronts | null>(null);
   const [scrapers, setScrapers] = React.useState<ScraperProviderInfo[]>([]);
   const [emulators, setEmulators] = React.useState<EmulatorProfile_Serialize[]>([]);
+  const [raUsername, setRaUsername] = React.useState("");
+  const [raApiKey, setRaApiKey] = React.useState("");
+
+  const refetchScrapers = React.useCallback(() => {
+    void api.getScraperStatuses().then(setScrapers).catch(() => undefined);
+  }, []);
 
   React.useEffect(() => {
     void api.detectStorefronts().then(setStorefronts).catch(() => undefined);
-    void api.getScraperStatuses().then(setScrapers).catch(() => undefined);
+    refetchScrapers();
     void api.listEmulators().then(setEmulators).catch(() => undefined);
-  }, []);
+  }, [refetchScrapers]);
+
+  const saveRaCredentials = () => {
+    const username = raUsername.trim();
+    const apiKey = raApiKey.trim();
+    if (!username || !apiKey) {
+      showToast("Username and API key are required", "error");
+      return;
+    }
+    void api
+      .setScraperSecret("retro_achievements_user", username)
+      .then(() => api.setScraperSecret("retro_achievements_api_key", apiKey))
+      .then(() => {
+        showToast("RetroAchievements credentials saved", "success");
+        refetchScrapers();
+      })
+      .catch((err: unknown) => showToast(err instanceof Error ? err.message : String(err), "error"));
+  };
 
   return (
     <div>
@@ -220,6 +243,35 @@ function SystemPage() {
           </span>
         </SettingsRow>
       ))}
+
+      <h3 className="pb-3 pt-6 text-[18px] font-bold text-bp-text">RetroAchievements</h3>
+      <SettingsRow
+        title="Username"
+        description="Sign up at retroachievements.org and generate a Web API key under Settings → Keys."
+      >
+        <input
+          data-testid="ra-username-input"
+          value={raUsername}
+          onChange={(e) => setRaUsername(e.target.value)}
+          placeholder="Your RetroAchievements username"
+          className="bp-focusable bp-focus-square w-full rounded-md bg-[#2c3540] px-4 py-2.5 text-[14px] text-bp-text placeholder:text-bp-faint disabled:opacity-40"
+        />
+      </SettingsRow>
+      <SettingsRow title="Web API Key" description="Stored in the OS keyring — never in settings or git.">
+        <input
+          data-testid="ra-api-key-input"
+          type="password"
+          value={raApiKey}
+          onChange={(e) => setRaApiKey(e.target.value)}
+          placeholder="Your retroachievements.org Web API key"
+          className="bp-focusable bp-focus-square w-full rounded-md bg-[#2c3540] px-4 py-2.5 text-[14px] text-bp-text placeholder:text-bp-faint disabled:opacity-40"
+        />
+      </SettingsRow>
+      <SettingsRow title="Save" description="Writes both values to the OS keyring.">
+        <BpButton testId="ra-save-credentials-btn" tone="blue" onClick={saveRaCredentials}>
+          SAVE CREDENTIALS
+        </BpButton>
+      </SettingsRow>
 
       <h3 className="pb-3 pt-6 text-[18px] font-bold text-bp-text">Emulator Profiles</h3>
       {emulators.map((emu) => (

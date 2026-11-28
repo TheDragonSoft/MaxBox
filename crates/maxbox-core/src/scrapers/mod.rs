@@ -28,6 +28,7 @@ pub enum ScraperProviderId {
     Igdb,
     ScreenScraper,
     EmuMovies,
+    RetroAchievements,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -155,6 +156,19 @@ pub fn list_provider_statuses(
             requires_credentials: true,
             required_keys: vec![SecretKey::EmuMoviesUser, SecretKey::EmuMoviesPassword],
             status: check_keys(&[SecretKey::EmuMoviesUser, SecretKey::EmuMoviesPassword]),
+        },
+        ScraperProviderInfo {
+            id: ScraperProviderId::RetroAchievements,
+            name: "RetroAchievements".to_owned(),
+            requires_credentials: true,
+            required_keys: vec![
+                SecretKey::RetroAchievementsUser,
+                SecretKey::RetroAchievementsApiKey,
+            ],
+            status: check_keys(&[
+                SecretKey::RetroAchievementsUser,
+                SecretKey::RetroAchievementsApiKey,
+            ]),
         },
     ]
 }

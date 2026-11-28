@@ -15,6 +15,7 @@ use std::path::Path;
 use thiserror::Error;
 
 const MIGRATION_0001: &str = include_str!("../migrations/0001_init.sql");
+const MIGRATION_0002: &str = include_str!("../migrations/0002_retroachievements.sql");
 
 #[derive(Debug, Error)]
 pub enum DbError {
@@ -76,6 +77,26 @@ impl CatalogDb {
                 params![now],
             )?;
             self.seed_defaults()?;
+        }
+
+        // Migration 0002 (`games.ra_game_id` for RetroAchievements). `ALTER TABLE`
+        // is not idempotent, so unlike MIGRATION_0001 this batch must only run when
+        // its own version marker is absent.
+        let ra_applied: Option<i64> = self
+            .conn
+            .query_row(
+                "SELECT version FROM schema_migrations WHERE version = 2",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if ra_applied.is_none() {
+            // Single atomic batch: the ALTER and its version marker commit
+            // together, so a crash between them can never leave the column
+            // applied without the marker (which would brick every reopen).
+            self.conn.execute_batch(&format!(
+                "BEGIN IMMEDIATE;\n{MIGRATION_0002}\nINSERT INTO schema_migrations(version, applied_at) VALUES (2, strftime('%s','now'));\nCOMMIT;"
+            ))?;
         }
         Ok(())
     }
@@ -204,9 +225,10 @@ impl CatalogDb {
             "INSERT INTO games(
                 id, title, sort_title, platform_id, release_year, developer, publisher,
                 description, genres_json, max_players, favorite, hidden, playtime_secs,
-                last_played_at, default_target_id, locked_fields_mask, created_at, updated_at
+                last_played_at, default_target_id, locked_fields_mask, ra_game_id,
+                created_at, updated_at
              ) VALUES (
-                ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18
+                ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19
              )
              ON CONFLICT(id) DO UPDATE SET
                 title = excluded.title,
@@ -224,6 +246,7 @@ impl CatalogDb {
                 last_played_at = excluded.last_played_at,
                 default_target_id = excluded.default_target_id,
                 locked_fields_mask = excluded.locked_fields_mask,
+                ra_game_id = excluded.ra_game_id,
                 updated_at = excluded.updated_at",
             params![
                 game.id,
@@ -242,6 +265,7 @@ impl CatalogDb {
                 game.last_played_at,
                 game.default_target_id,
                 i64::from(game.locked_fields.0),
+                game.ra_game_id,
                 game.created_at,
                 game.updated_at,
             ],
@@ -254,7 +278,8 @@ impl CatalogDb {
             .query_row(
                 "SELECT id, title, sort_title, platform_id, release_year, developer, publisher,
                         description, genres_json, max_players, favorite, hidden, playtime_secs,
-                        last_played_at, default_target_id, locked_fields_mask, created_at, updated_at
+                        last_played_at, default_target_id, locked_fields_mask, ra_game_id,
+                        created_at, updated_at
                  FROM games WHERE id = ?1",
                 params![game_id],
                 row_to_game,
@@ -607,6 +632,20 @@ impl CatalogDb {
         Ok(())
     }
 
+    /// Stores or clears the RetroAchievements game mapping for a library game
+    /// (migration 0002). Fails with `NotFound` when `game_id` is unknown.
+    pub fn set_ra_game_id(&self, game_id: &str, ra_game_id: Option<&str>) -> Result<(), DbError> {
+        let now = Utc::now().timestamp();
+        let affected = self.conn.execute(
+            "UPDATE games SET ra_game_id = ?2, updated_at = ?3 WHERE id = ?1",
+            params![game_id, ra_game_id, now],
+        )?;
+        if affected == 0 {
+            return Err(DbError::NotFound(game_id.to_owned()));
+        }
+        Ok(())
+    }
+
     /// Games that currently have no media assets at all, newest first — the
     /// queue for the automatic zero-key artwork sync.
     pub fn list_games_without_media(&self, limit: usize) -> Result<Vec<Game>, DbError> {
@@ -614,7 +653,7 @@ impl CatalogDb {
             "SELECT g.id, g.title, g.sort_title, g.platform_id, g.release_year, g.developer,
                     g.publisher, g.description, g.genres_json, g.max_players, g.favorite,
                     g.hidden, g.playtime_secs, g.last_played_at, g.default_target_id,
-                    g.locked_fields_mask, g.created_at, g.updated_at
+                    g.locked_fields_mask, g.ra_game_id, g.created_at, g.updated_at
              FROM games g
              WHERE NOT EXISTS (SELECT 1 FROM media_assets m WHERE m.game_id = g.id)
              ORDER BY COALESCE(g.created_at, 0) DESC
@@ -700,7 +739,7 @@ impl CatalogDb {
             "SELECT g.id, g.title, g.sort_title, g.platform_id, g.release_year, g.developer,
                     g.publisher, g.description, g.genres_json, g.max_players, g.favorite,
                     g.hidden, g.playtime_secs, g.last_played_at, g.default_target_id,
-                    g.locked_fields_mask, g.created_at, g.updated_at
+                    g.locked_fields_mask, g.ra_game_id, g.created_at, g.updated_at
              FROM games g",
         );
         let mut wheres = Vec::new();
@@ -898,7 +937,7 @@ impl CatalogDb {
                     "SELECT g.id, g.title, g.sort_title, g.platform_id, g.release_year, g.developer,
                             g.publisher, g.description, g.genres_json, g.max_players, g.favorite,
                             g.hidden, g.playtime_secs, g.last_played_at, g.default_target_id,
-                            g.locked_fields_mask, g.created_at, g.updated_at
+                            g.locked_fields_mask, g.ra_game_id, g.created_at, g.updated_at
                      FROM games g
                      JOIN collection_games cg ON cg.game_id = g.id
                      WHERE cg.collection_id = ?1
@@ -907,7 +946,7 @@ impl CatalogDb {
                     "SELECT g.id, g.title, g.sort_title, g.platform_id, g.release_year, g.developer,
                             g.publisher, g.description, g.genres_json, g.max_players, g.favorite,
                             g.hidden, g.playtime_secs, g.last_played_at, g.default_target_id,
-                            g.locked_fields_mask, g.created_at, g.updated_at
+                            g.locked_fields_mask, g.ra_game_id, g.created_at, g.updated_at
                      FROM games g
                      JOIN collection_games cg ON cg.game_id = g.id
                      WHERE cg.collection_id = ?1 AND g.hidden = 0
@@ -940,7 +979,7 @@ impl CatalogDb {
             "SELECT g.id, g.title, g.sort_title, g.platform_id, g.release_year, g.developer,
                     g.publisher, g.description, g.genres_json, g.max_players, g.favorite,
                     g.hidden, g.playtime_secs, g.last_played_at, g.default_target_id,
-                    g.locked_fields_mask, g.created_at, g.updated_at
+                    g.locked_fields_mask, g.ra_game_id, g.created_at, g.updated_at
              FROM games g
              WHERE ({clause}){hidden_guard}
              ORDER BY g.sort_title COLLATE NOCASE ASC"
@@ -1011,9 +1050,10 @@ impl CatalogDb {
                 "INSERT INTO games(
                     id, title, sort_title, platform_id, release_year, developer, publisher,
                     description, genres_json, max_players, favorite, hidden, playtime_secs,
-                    last_played_at, default_target_id, locked_fields_mask, created_at, updated_at
+                    last_played_at, default_target_id, locked_fields_mask, ra_game_id,
+                    created_at, updated_at
                  ) VALUES (
-                    ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18
+                    ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19
                  )
                  ON CONFLICT(id) DO UPDATE SET
                     title = excluded.title,
@@ -1031,6 +1071,7 @@ impl CatalogDb {
                     last_played_at = excluded.last_played_at,
                     default_target_id = excluded.default_target_id,
                     locked_fields_mask = excluded.locked_fields_mask,
+                    ra_game_id = excluded.ra_game_id,
                     updated_at = excluded.updated_at",
             )?;
             for game in games {
@@ -1052,6 +1093,7 @@ impl CatalogDb {
                     game.last_played_at,
                     game.default_target_id,
                     i64::from(game.locked_fields.0),
+                    game.ra_game_id,
                     game.created_at,
                     game.updated_at,
                 ])?;
@@ -1132,8 +1174,9 @@ fn row_to_game(row: &rusqlite::Row<'_>) -> rusqlite::Result<Game> {
         last_played_at: row.get(13)?,
         default_target_id: row.get(14)?,
         locked_fields: FieldLockMask(locked_mask.max(0) as u32),
-        created_at: row.get(16)?,
-        updated_at: row.get(17)?,
+        ra_game_id: row.get(16)?,
+        created_at: row.get(17)?,
+        updated_at: row.get(18)?,
     })
 }
 

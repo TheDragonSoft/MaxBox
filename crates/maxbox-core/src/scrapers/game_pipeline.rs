@@ -31,6 +31,10 @@ pub fn provider_is_configured(secrets: &dyn SecretStore, id: ScraperProviderId) 
             SecretKey::ScreenScraperPassword,
         ],
         ScraperProviderId::EmuMovies => &[SecretKey::EmuMoviesUser, SecretKey::EmuMoviesPassword],
+        ScraperProviderId::RetroAchievements => &[
+            SecretKey::RetroAchievementsUser,
+            SecretKey::RetroAchievementsApiKey,
+        ],
         // Zero-key providers run unconditionally; they are not key-gated.
         ScraperProviderId::LocalMedia | ScraperProviderId::LaunchBoxDb => return false,
     };
@@ -45,6 +49,7 @@ const fn display_name(id: ScraperProviderId) -> &'static str {
         ScraperProviderId::Igdb => "IGDB",
         ScraperProviderId::ScreenScraper => "ScreenScraper",
         ScraperProviderId::EmuMovies => "EmuMovies",
+        ScraperProviderId::RetroAchievements => "RetroAchievements",
         ScraperProviderId::LocalMedia => "Local Media & Steam Cache",
         ScraperProviderId::LaunchBoxDb => "LaunchBox GamesDB",
     }
@@ -90,8 +95,11 @@ pub async fn collect_keyed_outcome(
             ScraperProviderId::EmuMovies => {
                 scrape_emumovies(http, secrets, platform_name, title).await
             }
-            // Zero-key providers are not part of a keyed pass.
-            ScraperProviderId::LocalMedia | ScraperProviderId::LaunchBoxDb => continue,
+            // Zero-key providers are not part of a keyed pass; RetroAchievements
+            // is a progress provider with no metadata/media scrape outcome.
+            ScraperProviderId::RetroAchievements
+            | ScraperProviderId::LocalMedia
+            | ScraperProviderId::LaunchBoxDb => continue,
         };
         match result {
             Ok(part) => {

@@ -43,6 +43,12 @@ export const commands = {
 	 *  keeps running automatically in the background.
 	 */
 	scrapeGame: (gameId: string, options?: InvokeOptions) => __TAURI_INVOKE<ScrapeGameReport>("scrape_game", { gameId }, options),
+	getRaProgress: (gameId: string, options?: InvokeOptions) => __TAURI_INVOKE<RaProgressResult_Serialize>("get_ra_progress", { gameId }, options),
+	/**
+	 *  Sets or clears the manual RetroAchievements game-ID mapping for one game
+	 *  (`None` clears it so the next progress lookup re-resolves automatically).
+	 */
+	setGameRaMatch: (gameId: string, raGameId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_game_ra_match", { gameId, raGameId }, options),
 	launchGame: (gameId: string, targetId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("launch_game", { gameId, targetId }, options),
 	listMonitors: (options?: InvokeOptions) => __TAURI_INVOKE<MonitorInfo[]>("list_monitors", undefined, options),
 	setFullscreenOnMonitor: (monitorIndex: number, fullscreen: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_fullscreen_on_monitor", { monitorIndex, fullscreen }, options),
@@ -410,6 +416,8 @@ export type Game_Deserialize = {
 	last_played_at?: number | null,
 	default_target_id?: string | null,
 	locked_fields: FieldLockMask,
+	/**  RetroAchievements game ID mapping (migration 0002); `None` when unmapped. */
+	ra_game_id?: string | null,
 	created_at: number | null,
 	updated_at: number | null,
 };
@@ -432,6 +440,8 @@ export type Game_Serialize = {
 	last_played_at: number | null,
 	default_target_id: string | null,
 	locked_fields: FieldLockMask,
+	/**  RetroAchievements game ID mapping (migration 0002); `None` when unmapped. */
+	ra_game_id: string | null,
 	created_at: number | null,
 	updated_at: number | null,
 };
@@ -551,6 +561,68 @@ export type PowerAction = "sleep" | "restart" | "shutdown" | "exit_app";
 
 export type ProviderStatus = { state: "ready" } | { state: "not_configured" } | { state: "error"; message: string };
 
+/**  One achievement rendered for the UI ("chip" on the game details page). */
+export type RaAchievementChip = RaAchievementChip_Serialize | RaAchievementChip_Deserialize;
+
+/**  One achievement rendered for the UI ("chip" on the game details page). */
+export type RaAchievementChip_Deserialize = {
+	id: number,
+	title: string,
+	description: string,
+	points: number,
+	earned: boolean,
+	date_earned?: string | null,
+	badge_url?: string | null,
+};
+
+/**  One achievement rendered for the UI ("chip" on the game details page). */
+export type RaAchievementChip_Serialize = {
+	id: number,
+	title: string,
+	description: string,
+	points: number,
+	earned: boolean,
+	date_earned: string | null,
+	badge_url: string | null,
+};
+
+/**  A game's achievement set plus the mapped user's progress over it. */
+export type RaGameProgress = RaGameProgress_Serialize | RaGameProgress_Deserialize;
+
+/**  A game's achievement set plus the mapped user's progress over it. */
+export type RaGameProgress_Deserialize = {
+	game_id: number,
+	title: string,
+	total_achievements: number,
+	earned_achievements: number,
+	chips: RaAchievementChip_Deserialize[],
+};
+
+/**  A game's achievement set plus the mapped user's progress over it. */
+export type RaGameProgress_Serialize = {
+	game_id: number,
+	title: string,
+	total_achievements: number,
+	earned_achievements: number,
+	chips: RaAchievementChip_Serialize[],
+};
+
+export type RaProgressResult = RaProgressResult_Serialize | RaProgressResult_Deserialize;
+
+export type RaProgressResult_Deserialize = {
+	state: RaProgressState,
+	message?: string | null,
+	progress?: RaGameProgress_Deserialize | null,
+};
+
+export type RaProgressResult_Serialize = {
+	state: RaProgressState,
+	message: string | null,
+	progress: RaGameProgress_Serialize | null,
+};
+
+export type RaProgressState = "not_configured" | "no_match" | "progress" | "error";
+
 /**  Honest result of one on-demand BYO-key scrape pass for a single game. */
 export type ScrapeGameReport = {
 	metadata_updated: boolean,
@@ -582,7 +654,7 @@ export type ScrapeProgressEvent_Serialize = {
 	message: string | null,
 };
 
-export type ScraperProviderId = "local_media" | "launch_box_db" | "steam_grid_db" | "igdb" | "screen_scraper" | "emu_movies";
+export type ScraperProviderId = "local_media" | "launch_box_db" | "steam_grid_db" | "igdb" | "screen_scraper" | "emu_movies" | "retro_achievements";
 
 export type ScraperProviderInfo = {
 	id: ScraperProviderId,
@@ -592,7 +664,7 @@ export type ScraperProviderInfo = {
 	status: ProviderStatus,
 };
 
-export type SecretKey = "steam_grid_db_api_key" | "igdb_client_id" | "igdb_client_secret" | "screen_scraper_dev_id" | "screen_scraper_dev_password" | "screen_scraper_user" | "screen_scraper_password" | "emu_movies_user" | "emu_movies_password";
+export type SecretKey = "steam_grid_db_api_key" | "igdb_client_id" | "igdb_client_secret" | "screen_scraper_dev_id" | "screen_scraper_dev_password" | "screen_scraper_user" | "screen_scraper_password" | "emu_movies_user" | "emu_movies_password" | "retro_achievements_user" | "retro_achievements_api_key";
 
 export type SessionStateEvent = SessionStateEvent_Serialize | SessionStateEvent_Deserialize;
 
