@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { api } from "../ipc/client";
 import { playError } from "../audio/sfx";
+import { applyThemeTokens } from "../themes";
 import type {
   AppConfig_Deserialize,
   AppConfig_Serialize,
@@ -123,6 +124,7 @@ export const useMaxBoxStore = create<MaxBoxState>((set, get) => ({
     try {
       const snapshot = await api.getBootstrap();
       set({ boot: snapshot, config: snapshot.config, kiosk: snapshot.kiosk, booted: true, bootError: null });
+      applyThemeTokens(snapshot.config.active_theme);
       if (!snapshot.config.onboarding_completed) {
         set({ route: { view: "onboarding", gameId: null } });
       }
@@ -212,11 +214,13 @@ export const useMaxBoxStore = create<MaxBoxState>((set, get) => ({
   async refreshConfig() {
     const snapshot = await api.getBootstrap();
     set({ config: snapshot.config, kiosk: snapshot.kiosk, boot: snapshot });
+    applyThemeTokens(snapshot.config.active_theme);
   },
 
   async patchConfig(patch) {
     const next = await api.saveSettings(patch);
     set({ config: next });
+    applyThemeTokens(next.active_theme);
   },
 
   applyKioskStatus(status) {

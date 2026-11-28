@@ -32,6 +32,7 @@ import {
   type SecretKey,
   type ScrapeProgressEvent,
   type SessionStateEvent_Serialize,
+  type ThemeManifest,
   type UpdateCheckResult_Serialize,
   type VolumeState,
 } from "../bindings";
@@ -585,6 +586,14 @@ function createMockApi(): MaxBoxApi {
     { id: "pcsx2", name: "PCSX2", kind: "standalone", executable_path: null, default_args: "-batch -fullscreen \"{rom}\"", core_name: null, supported_platforms: ["ps2"], supported_extensions: ["chd", "iso"], built_in: true },
   ];
 
+  // Built-in theme manifests are metadata only (tokens {} + default layout);
+  // the real palettes live in the UI token engine.
+  const themes: ThemeManifest[] = [
+    { id: "steam-dark", name: "Steam Dark", description: "Crisp Steam Big Picture slate with electric blue focus rings.", built_in: true, tokens: {}, layout: { wheel_curve: "subtle", card_radius_px: 12, blur_strength_px: 18, show_video_backdrop: true } },
+    { id: "neon-arcade", name: "Neon Arcade", description: "Obsidian cabinet contrast with cyan & magenta Big Box wheel curvature.", built_in: true, tokens: {}, layout: { wheel_curve: "arcade", card_radius_px: 16, blur_strength_px: 12, show_video_backdrop: true } },
+    { id: "clean-glass", name: "Clean Glass", description: "Minimal frosted glass panels letting game hero art & video snaps shine.", built_in: true, tokens: {}, layout: { wheel_curve: "flat", card_radius_px: 18, blur_strength_px: 26, show_video_backdrop: true } },
+  ];
+
   const enforceUnlocked = () => {
     if (config.kiosk_locked && mockPinPlain) {
       throw new Error("Kiosk mode is locked; unlock with PIN before performing this action");
@@ -619,7 +628,7 @@ function createMockApi(): MaxBoxApi {
         },
         config: { ...config },
         kiosk: { pin_configured: mockPinPlain !== null, locked: config.kiosk_locked },
-        themes: [],
+        themes,
         platforms,
         collections,
         total_games: games.length,

@@ -9,6 +9,7 @@ import { useMaxBoxStore } from "../store/useMaxBoxStore";
 import { BpButton, BpToggle, SettingsRow, cx } from "../components/kit";
 import { Icon, type IconName } from "../components/icons";
 import { focusFirstIn } from "../input/focus";
+import { BUILT_IN_THEME_IDS, resolveThemeId } from "../themes";
 
 type SettingsPage =
   | "system"
@@ -93,9 +94,7 @@ export default function SettingsView() {
         {page === "keyboard" ? (
           <HonestPage title="Keyboard" note="The 10-foot on-screen keyboard opens with the search button in the Library toolbar." rows={[["On-screen keyboard", "Available"]]} />
         ) : null}
-        {page === "customization" ? (
-          <HonestPage title="Customization" note="Theme support ships with the default dark console theme." rows={[["Theme", "MaxBox Dark"]]} />
-        ) : null}
+        {page === "customization" ? <CustomizationPage /> : null}
         {page === "accessibility" ? (
           <HonestPage title="Accessibility" note="Full-controller navigation is built into every screen; keyboard testing uses arrow keys + Enter + Escape." rows={[["Controller navigation", "Always on"]]} />
         ) : null}
@@ -534,6 +533,51 @@ function StoragePage() {
           onChange={(next) => void patchConfig({ box_3d_enabled: next }).catch(() => undefined)}
         />
       </SettingsRow>
+    </div>
+  );
+}
+
+function CustomizationPage() {
+  const boot = useMaxBoxStore((s) => s.boot);
+  const config = useMaxBoxStore((s) => s.config);
+  const patchConfig = useMaxBoxStore((s) => s.patchConfig);
+  // Only themes the token engine can render — user JSON packs load as
+  // metadata but their colors apply once pack support is wired (honest UI).
+  const themes = (boot?.themes ?? []).filter((theme) =>
+    (BUILT_IN_THEME_IDS as readonly string[]).includes(theme.id),
+  );
+  const activeTheme = resolveThemeId(config?.active_theme);
+
+  return (
+    <div>
+      <PageTitle>Customization</PageTitle>
+      <h3 className="pb-3 pt-6 text-[18px] font-bold text-bp-text">Theme</h3>
+      <p className="mb-4 text-[14px] text-bp-faint">Token-only themes — colors only, no layout surprises.</p>
+      {themes.map((theme) => (
+        <button
+          key={theme.id}
+          type="button"
+          data-testid={`theme-option-${theme.id}`}
+          onClick={() => void patchConfig({ active_theme: theme.id }).catch(() => undefined)}
+          className={cx(
+            "bp-focusable bp-focus-square mb-2 flex w-full items-center justify-between rounded-md bg-bp-panel px-5 py-4 text-left",
+            activeTheme === theme.id && "ring-2 ring-bp-focus",
+          )}
+        >
+          <span>
+            <span className="block text-[15px] font-bold text-bp-text">{theme.name}</span>
+            <span className="block text-[13px] text-bp-faint">{theme.description}</span>
+          </span>
+          {activeTheme === theme.id ? (
+            <Icon name="check" size={18} className="text-bp-green" />
+          ) : (
+            <span className="h-[18px] w-[18px] rounded-full border-2 border-bp-faint" />
+          )}
+        </button>
+      ))}
+      <p className="mt-4 text-[13px] text-bp-faint">
+        Custom theme packs load alongside the built-ins; pack color tokens apply once pack support is wired.
+      </p>
     </div>
   );
 }

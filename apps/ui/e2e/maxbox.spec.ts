@@ -132,6 +132,14 @@ test("pure Big Picture flow: Home hero, menu → Library tabs, OSK search, Detai
   await page.getByTestId("ra-save-credentials-btn").click();
   await expect(page.getByTestId("toast-message")).toContainText("RetroAchievements credentials saved");
 
+  // Customization: token-only theme switching applies <html> tokens
+  await page.getByTestId("settings-nav-customization").click();
+  await expect(page.getByTestId("theme-option-neon-arcade")).toBeVisible();
+  await page.getByTestId("theme-option-neon-arcade").click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "neon-arcade");
+  await page.getByTestId("theme-option-steam-dark").click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "steam-dark");
+
   // Idle 90s (virtual clock) → full-screen attract showcase; any input exits
   await page.clock.runFor(91_000);
   await expect(page.getByTestId("attract-mode-view")).toBeVisible();
