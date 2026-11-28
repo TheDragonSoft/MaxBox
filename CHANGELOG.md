@@ -2,6 +2,22 @@
 
 All notable changes to MaxBox are documented here.
 
+## [0.8.0] — 2026-11-28
+
+### Summaries
+
+- **[app, tooling]** Per-platform background music (second v1.1 item, built on the reserved MediaAssetKind::Music slot — no migrations): the local media indexer now binds a platform-default track (<MediaRoot>/<Platform>/Music/<Platform>.mp3) to every game of that platform lacking its own music (source platform_music; per-game matches always win; locked assets never touched), and upsert_media_asset gained change detection so unchanged bindings are never recounted in media_linked. Game Details plays the game's music via a hidden looping <audio> (background_music_enabled config, default on, Storage-page toggle) that unmounts on navigation AND on game-session start (new session_running store flag — ADR-0003 §7 suspend rule). Mock backend ships a procedurally generated ~4KB WAV for the E2E attached-assertion. Reviewer FIX applied (session suspension); NITs applied (sibling-consistent toggle read, onError fallback, honest linked counts).
+
+- **[app, tooling]** RetroAchievements integration (first v1.1 item): user credentials (username + Web API key) live in the OS keyring via SecretStore; new core client verified against the live RA docs + RAWeb source — X-API-Key header only (never in URLs, so reqwest error text can't leak it), API_GetGameList.php (per-console, session-cached per the docs' aggressive-caching guidance) with exact-title matching, API_GetGameInfoAndUserProgress.php for real per-achievement chips, verified console-ID map (Dreamcast=40, NDS=18, Arcade=27 — corrections vs commonly cited values), badge URLs on media.retroachievements.org. games.ra_game_id added via an ATOMIC migration 0002 (BEGIN IMMEDIATE/COMMIT so a crash can't brick the catalog); auto-resolved matches persist and stay user-correctable (SET MATCH BY ID with strict numeric validation, available in every state); details view gains an Achievements tab with honest not_configured/no_match/error/progress states and earned-first chips. Mock backend ships procedural fixtures; e2e covers the credentials flow. Reviewer's 4 FIXes applied: sanitized error text (status only), correctable progress-state matches, numeric-input guard, atomic migration.
+
+- **[app]** Token-only theming completes the 1.1 backlog: three built-in themes (Steam Dark identity, Neon Arcade obsidian/cyan/rose, Clean Glass frosted/emerald) ship as compile-time constant tables applying all 17 --color-bp-* tokens to <html> with a data-theme attribute, applied on boot, refreshConfig and patchConfig (every config path, incl. onboarding). Customization gains a real theme picker (built-in themes only — user JSON packs load as metadata and honestly state that pack colors apply once pack support is wired); picker mirrors the applier's resolution exactly via exported resolveThemeId so a stale/empty active_theme never desyncs ring vs reality. Mock bootstrap returns the three manifests verbatim from themes.rs. Compile-time-typed token keys make a missing token a build error. Reviewer BLOCKER fixed (e2e theme-switch steps had been lost to the runtime crash — restored with neon-arcade + revert-to-steam-dark assertions) plus its FIXes and the red/rose differentiation in neon-arcade.
+
+### Features
+
+- `4e98657` feat(ui): token-only theming with three built-in themes
+- `4319b09` feat(ui): per-platform background music on game details
+- `4a8f5aa` feat: RetroAchievements integration (credentials, matching, chips)
+
 ## [0.7.0] — 2026-11-27
 
 ### Summaries
