@@ -50,13 +50,33 @@ pub fn index_local_media_root(db: &CatalogDb, media_root: &Path) -> Result<u32, 
                 continue;
             }
 
+            // Platform-default music: a Music file whose stem normalizes to the
+            // platform name or id (e.g. `Super Nintendo.mp3` or `snes.ogg`) is the
+            // fallback track for every game on the platform without its own music.
+            let platform_default = if kind == MediaAssetKind::Music {
+                [
+                    normalize_media_key(&platform.name),
+                    normalize_media_key(&platform.id),
+                ]
+                .iter()
+                .find_map(|key| file_map.get(key).cloned())
+            } else {
+                None
+            };
+
             for game in &games {
-                if let Some(found_path) = match_game_media(game, &file_map) {
+                let found = match match_game_media(game, &file_map) {
+                    Some(path) => Some((path, "local_media")),
+                    None => platform_default
+                        .as_ref()
+                        .map(|path| (path.clone(), "platform_music")),
+                };
+                if let Some((found_path, source)) = found {
                     let asset = MediaAsset {
                         game_id: game.id.clone(),
                         kind,
                         path: found_path,
-                        source: "local_media".to_owned(),
+                        source: source.to_owned(),
                         locked: false,
                     };
                     if db.upsert_media_asset(&asset, false)? {
@@ -117,4 +137,63 @@ fn normalize_media_key(raw: &str) -> String {
         .filter(|c| c.is_ascii_alphanumeric())
         .map(|c| c.to_ascii_lowercase())
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{BoxGeometryProfile, Game, Platform};
+    use tempfile::tempdir;
+
+    fn seed_platform(db: &CatalogDb, id: &str, name: &str) {
+        db.upsert_platform(&Platform {
+            id: id.to_owned(),
+            name: name.to_owned(),
+            box_profile: BoxGeometryProfile::CartridgeBox,
+            default_emulator_id: None,
+            rom_dirs: Vec::new(),
+        })
+        .expect("upsert platform");
+    }
+
+    #[test]
+    fn platform_default_music_fallback_yields_to_per_game_match_on_reindex() {
+        let dir = tempdir().expect("tempdir");
+        let db = CatalogDb::open(&dir.path().join("catalog.db")).expect("db");
+        seed_platform(&db, "snes", "Super Nintendo");
+        // No per-game music for this title yet.
+        let mario = Game::new("Super Mario World", "snes", 0).expect("game");
+        db.upsert_game(&mario).expect("upsert game");
+
+        let music_dir = dir.path().join("Super Nintendo").join("Music");
+        fs::create_dir_all(&music_dir).expect("music dir");
+        fs::write(music_dir.join("Super Nintendo.mp3"), b"").expect("platform track");
+
+        let linked = index_local_media_root(&db, dir.path()).expect("first index");
+        assert!(linked >= 1, "platform-default music must count as linked");
+        let mario_assets = db.list_media_assets(&mario.id).expect("assets");
+        let mario_music = mario_assets.get("music").expect("platform music bound");
+        assert_eq!(mario_music.kind, MediaAssetKind::Music);
+        assert_eq!(mario_music.source, "platform_music");
+        assert!(!mario_music.locked);
+        assert!(mario_music.path.ends_with("Super Nintendo.mp3"));
+
+        // A second game gets its own per-game track; re-index must prefer it
+        // over the platform default.
+        let chrono = Game::new("Chrono Trigger", "snes", 0).expect("game");
+        db.upsert_game(&chrono).expect("upsert second game");
+        fs::write(music_dir.join("Chrono Trigger.mp3"), b"").expect("per-game track");
+
+        let relinked = index_local_media_root(&db, dir.path()).expect("re-index");
+        assert!(relinked >= 1);
+        let chrono_assets = db.list_media_assets(&chrono.id).expect("assets");
+        let chrono_music = chrono_assets.get("music").expect("per-game music bound");
+        assert_eq!(chrono_music.kind, MediaAssetKind::Music);
+        assert_eq!(chrono_music.source, "local_media");
+        assert!(chrono_music.path.ends_with("Chrono Trigger.mp3"));
+        // The game without its own track keeps the platform-default fallback.
+        let mario_assets = db.list_media_assets(&mario.id).expect("assets");
+        let mario_music = mario_assets.get("music").expect("fallback still bound");
+        assert_eq!(mario_music.source, "platform_music");
+    }
 }

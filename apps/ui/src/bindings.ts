@@ -129,6 +129,8 @@ export type AppConfig_Deserialize = {
 	/**  Enables the attract-mode idle showcase while the UI is idle. */
 	attract_mode_enabled?: boolean,
 	box_3d_enabled?: boolean,
+	/**  Enables platform-default background music playback while browsing. */
+	background_music_enabled?: boolean,
 };
 
 /**
@@ -158,6 +160,8 @@ export type AppConfig_Serialize = {
 	/**  Enables the attract-mode idle showcase while the UI is idle. */
 	attract_mode_enabled: boolean,
 	box_3d_enabled: boolean,
+	/**  Enables platform-default background music playback while browsing. */
+	background_music_enabled: boolean,
 };
 
 /**  Resolved application filesystem roots (honoring `portable.txt` next to `maxbox.exe`). */

@@ -67,6 +67,8 @@ interface MaxBoxState {
 
   recentCards: GameCard_Serialize[];
   sessionMessage: string | null;
+  /** True while a launched game session owns the screen (drives audio suspension). */
+  session_running: boolean;
   toast: ToastMessage | null;
 
   bootApp(): Promise<void>;
@@ -114,6 +116,7 @@ export const useMaxBoxStore = create<MaxBoxState>((set, get) => ({
 
   recentCards: [],
   sessionMessage: null,
+  session_running: false,
   toast: null,
 
   async bootApp() {
@@ -125,7 +128,10 @@ export const useMaxBoxStore = create<MaxBoxState>((set, get) => ({
       }
       void get().refreshRecentCards();
       void api.onSessionState((ev: SessionStateEvent_Serialize) => {
-        set({ sessionMessage: ev.status === "idle" ? ev.message : ev.status });
+        set({
+          session_running: ev.status === "running",
+          sessionMessage: ev.status === "idle" ? ev.message : ev.status,
+        });
         if (ev.status === "idle") {
           window.setTimeout(() => set({ sessionMessage: null }), 2600);
         }

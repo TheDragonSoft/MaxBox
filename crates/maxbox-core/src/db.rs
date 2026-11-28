@@ -401,6 +401,21 @@ impl CatalogDb {
             if existing_locked == Some(1) {
                 return Ok(false);
             }
+            // Unchanged bindings report false so callers never recount them.
+            let existing: Option<(String, String)> = self
+                .conn
+                .query_row(
+                    "SELECT path, source FROM media_assets WHERE game_id = ?1 AND kind = ?2",
+                    params![asset.game_id, asset.kind.as_str()],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .optional()?;
+            let unchanged = existing
+                .as_ref()
+                .is_some_and(|(path, source)| path == &asset.path && source == &asset.source);
+            if unchanged {
+                return Ok(false);
+            }
         }
         self.conn.execute(
             "INSERT INTO media_assets(game_id, kind, path, source, locked)

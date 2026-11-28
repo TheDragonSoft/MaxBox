@@ -242,6 +242,7 @@ mod tests {
         assert_eq!(loaded, cfg);
         assert!(loaded.scrape_after_import);
         assert!(loaded.attract_mode_enabled);
+        assert!(loaded.background_music_enabled);
 
         let media_file = resolve_media_file(
             &cfg.effective_media_root(&paths),

@@ -521,6 +521,13 @@ function StoragePage() {
           onChange={(next) => void patchConfig({ video_snaps_enabled: next }).catch(() => undefined)}
         />
       </SettingsRow>
+      <SettingsRow title="Background Music" description="Play each platform's ambient music while browsing its games.">
+        <BpToggle
+          testId="settings-background-music-toggle"
+          checked={config.background_music_enabled}
+          onChange={(next) => void patchConfig({ background_music_enabled: next }).catch(() => undefined)}
+        />
+      </SettingsRow>
       <SettingsRow title="3D Box Art" description="Unused since the pure Big Picture rebuild — kept for theme compatibility.">
         <BpToggle
           checked={config.box_3d_enabled}

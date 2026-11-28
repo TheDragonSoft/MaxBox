@@ -19,6 +19,7 @@ import {
 } from "../components/kit";
 import { Icon } from "../components/icons";
 import { VideoSnap } from "../components/VideoSnap";
+import { BackgroundMusicAudio } from "../components/BackgroundMusicAudio";
 import { focusFirstIn } from "../input/focus";
 import { GamePropertiesModal } from "./GamePropertiesModal";
 
@@ -70,6 +71,7 @@ export default function GameDetailsView() {
   }
 
   const { game } = details;
+  const musicPath = details.media?.music?.path ?? null;
 
   const play = async () => {
     try {
@@ -230,6 +232,7 @@ export default function GameDetailsView() {
           onClose={() => setShowProps(false)}
         />
       ) : null}
+      <BackgroundMusicAudio src={musicPath} />
     </div>
   );
 }

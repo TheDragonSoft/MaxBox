@@ -111,6 +111,8 @@ pub struct AppConfig {
     /// Enables the attract-mode idle showcase while the UI is idle.
     pub attract_mode_enabled: bool,
     pub box_3d_enabled: bool,
+    /// Enables platform-default background music playback while browsing.
+    pub background_music_enabled: bool,
 }
 
 impl Default for AppConfig {
@@ -133,6 +135,7 @@ impl Default for AppConfig {
             scrape_after_import: true,
             attract_mode_enabled: true,
             box_3d_enabled: true,
+            background_music_enabled: true,
         }
     }
 }

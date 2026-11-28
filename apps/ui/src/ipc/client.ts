@@ -37,6 +37,7 @@ import {
 } from "../bindings";
 import { makeMockHeader, makeMockHero, makeMockLogo, makeMockPoster, type MockArtSpec } from "./mockArt";
 import { MOCK_VIDEO_SNAP_DATA_URL } from "./mockVideo";
+import { MOCK_MUSIC_DATA_URL } from "./mockAudio";
 
 export function isTauriRuntime(): boolean {
   if (import.meta.env.VITE_MOCK_MODE === "1") return false;
@@ -259,6 +260,7 @@ function createMockApi(): MaxBoxApi {
     scrape_after_import: true,
     attract_mode_enabled: true,
     box_3d_enabled: false,
+    background_music_enabled: true,
   };
   let mockPinPlain: string | null = null;
   let volume: VolumeState = { level: 0.78, muted: false, supported: true };
@@ -794,7 +796,21 @@ function createMockApi(): MaxBoxApi {
         box_profile: plat.box_profile,
         artwork: buildMockArtwork(game.id, customArtworkOverrides[game.id]),
         targets: targetsByGame[game.id] ?? [],
-        media: {},
+        // Only the Witcher 3 mock carries a music asset so its details page
+        // mounts the background-music <audio> element for E2E assertions.
+        media: ({
+          ...(game.id === "windows:the-witcher-3-wild-hunt"
+            ? {
+                music: {
+                  game_id: "windows:the-witcher-3-wild-hunt",
+                  kind: "music",
+                  path: MOCK_MUSIC_DATA_URL,
+                  source: "local_media",
+                  locked: false,
+                },
+              }
+            : {}),
+        } as GameDetails_Serialize["media"]),
         collection_ids: [],
       };
     },
